@@ -1,0 +1,35 @@
+{
+  "@context": "https://w3id.org/codemeta/3.0",
+  "@type": "SoftwareSourceCode",
+  "name": "palomar-verify",
+  "version": "1.0.0",
+  "datePublished": "2026-12-29",
+  "dateModified": "2026-12-29",
+  "description": "Standalone zero-dependency Go 1.24 7-kernel Lean 4 formal verification auditor and reusable GitHub Action implementing Palomar K1..K5 multi-kernel replay, K6 #trusted_closure statement-smuggling audit, K7 QED_LEAF zero-import execution-boundary gate (arXiv:2612.17783), arXiv:2612.19369 C0..C3 / M|T|A trust profiling, and Palomar contract validation. Directed by Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh. Independent research by Jordan D. Endres; not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.",
+  "codeRepository": "https://github.com/inSeas0n/palomar-verify",
+  "url": "https://jordanendres.com",
+  "license": "https://spdx.org/licenses/MIT",
+  "programmingLanguage": [
+    "Go",
+    "Lean 4"
+  ],
+  "author": [
+    {
+      "@type": "Person",
+      "@id": "https://orcid.org/0009-0007-1081-324X",
+      "givenName": "Jordan D.",
+      "familyName": "Endres",
+      "email": "jdendres93@gmail.com"
+    }
+  ],
+  "keywords": [
+    "lean4",
+    "formal-verification",
+    "palomar",
+    "multi-kernel-verification",
+    "trusted-closure",
+    "qed-leaf",
+    "github-action",
+    "zero-dependency-go"
+  ]
+}

@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use palomar-verify for Lean 4 multi-kernel verification, statement-closure auditing, or QED_LEAF execution-boundary checks, please cite this software."
+title: "palomar-verify: Standalone Zero-Dependency Go 7-Kernel Lean 4 Formal Verification Auditor and GitHub Action"
+version: "1.0.0"
+date-released: "2026-12-29"
+type: software
+authors:
+  - family-names: "Endres"
+    given-names: "Jordan D."
+    orcid: "https://orcid.org/0009-0007-1081-324X"
+    email: "jdendres93@gmail.com"
+    city: "Madison"
+    region: "WI"
+    country: "US"
+url: "https://jordanendres.com"
+repository-code: "https://github.com/inSeas0n/palomar-verify"
+license: MIT
+abstract: >-
+  palomar-verify v1.0.0 is a standalone, zero-dependency Go 1.24 CLI and reusable GitHub Action that audits Lean 4 repositories across all 7 Palomar verification kernels (K1 Lean kernel challenge/axioms replay, K2 leanchecker-paranoid, K3 nanoda_bin, K4 con-leche, K5 con-ron with chunked <=22 KiB argv-safe leanexport and optional lean4lean probe, K6 #trusted_closure statement-smuggling provenance audit plus arXiv:2612.19369 lexical K-hygiene, and K7 QED_LEAF arXiv:2612.17783 Eq. 1 three-valued execution-boundary gate with passive zero-import Lean.readModuleData pre-import blocking and structural Advisor Non-Interference), Palomar contract manifest validation, C0..C3 / M|T|A trust profiling, and cryptographic zero-writes tree fingerprinting. Validated against an independent Pure-Init Lean 4.37.0 fixture (7/7 kernels) and 9 live hard-negative escape suites (100% detection). Directed by Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh. Independent research by Jordan D. Endres; not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.
+keywords:
+  - lean4
+  - formal-verification
+  - palomar
+  - multi-kernel-verification
+  - trusted-closure
+  - qed-leaf
+  - static-analysis
+  - github-action
+  - zero-dependency-go

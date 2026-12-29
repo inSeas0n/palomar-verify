@@ -1,0 +1,110 @@
+name: "Palomar Verify (7-Kernel Lean 4 Auditor)"
+description: "Zero-dependency Go CLI verifying Lean 4 repositories across Palomar K1..K5, K6 (#trusted_closure), K7 (QED_LEAF), and contract integrity."
+author: "Jordan D. Endres"
+
+inputs:
+  repo-path:
+    description: "Path to the Lean 4 repository to audit (must already be built with `lake build`)."
+    required: false
+    default: "."
+  mode:
+    description: "Verification mode: `lean-k167` (Lean 4 K1 + K6 + K7 for minimal CI runners) or `full7` (all 7 kernels including external NDJSON replay)."
+    required: false
+    default: "lean-k167"
+  check-contract:
+    description: "Validate Palomar contract manifests (`comparator.json`, `formalization.yaml`, `Challenge.lean`, `lake-manifest.json`)."
+    required: false
+    default: "true"
+  go-version:
+    description: "Go toolchain version used to compile palomar-verify from source."
+    required: false
+    default: "1.24"
+  kernel-bin-dir:
+    description: "Optional directory containing external kernel binaries (`leanexport`, `leanchecker-paranoid`, `nanoda_bin`, `con-leche`, `con-ron`)."
+    required: false
+    default: ""
+
+outputs:
+  ok:
+    description: "Boolean string (`true` or `false`) indicating whether the audit passed."
+    value: ${{ steps.run-audit.outputs.ok }}
+  verdict:
+    description: "Fail-closed audit verdict (`PASS`, `FAIL`, or `INCONCLUSIVE`)."
+    value: ${{ steps.run-audit.outputs.verdict }}
+  trust-profile:
+    description: "Lean trust profile classification (`C0..C3` / `M|T|A`, e.g., `C3/T`, `C2/T`, `C0/M`)."
+    value: ${{ steps.run-audit.outputs.trust-profile }}
+  report-path:
+    description: "Path to the sanitized JSON audit report."
+    value: ${{ steps.run-audit.outputs.report-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ inputs.go-version }}
+        cache: false
+
+    - name: Build palomar-verify (zero external deps)
+      shell: bash
+      env:
+        CGO_ENABLED: "0"
+      run: |
+        set -euo pipefail
+        BIN_PATH="${RUNNER_TEMP}/palomar-verify"
+        if [ "${RUNNER_OS:-Linux}" = "Windows" ]; then
+          BIN_PATH="${BIN_PATH}.exe"
+        fi
+        (cd "${GITHUB_ACTION_PATH}" && go build -trimpath -o "${BIN_PATH}" ./cmd/palomar-verify)
+        echo "PALOMAR_VERIFY_BIN=${BIN_PATH}" >> "${GITHUB_ENV}"
+
+    - name: Run Palomar verification audit
+      id: run-audit
+      shell: bash
+      env:
+        ELAN_NO_UPDATE: "1"
+        CUDA_VISIBLE_DEVICES: "-1"
+        INPUT_REPO_PATH: ${{ inputs.repo-path }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_CHECK_CONTRACT: ${{ inputs.check-contract }}
+        INPUT_KERNEL_BIN_DIR: ${{ inputs.kernel-bin-dir }}
+      run: |
+        set -uo pipefail
+        REPORT_PATH="${RUNNER_TEMP}/palomar-verify-report.json"
+        ARGS=(audit "${INPUT_REPO_PATH}" "--mode=${INPUT_MODE}" --pretty --strip-host-paths)
+        if [ "${INPUT_CHECK_CONTRACT}" = "true" ]; then
+          ARGS+=(--check-contract)
+        else
+          ARGS+=(--no-contract)
+        fi
+        if [ -n "${INPUT_KERNEL_BIN_DIR}" ]; then
+          ARGS+=("--kernel-bin-dir=${INPUT_KERNEL_BIN_DIR}")
+        fi
+
+        set +e
+        "${PALOMAR_VERIFY_BIN}" "${ARGS[@]}" > "${REPORT_PATH}"
+        RC=$?
+        set -e
+
+        OK_VAL=$(jq -r '.ok // false' "${REPORT_PATH}" 2>/dev/null || echo "false")
+        VERDICT_VAL=$(jq -r '.verdict // "FAIL"' "${REPORT_PATH}" 2>/dev/null || echo "FAIL")
+        PROFILE_VAL=$(jq -r '.trust_profile.profile // "C0/M"' "${REPORT_PATH}" 2>/dev/null || echo "C0/M")
+
+        {
+          echo "ok=${OK_VAL}"
+          echo "verdict=${VERDICT_VAL}"
+          echo "trust-profile=${PROFILE_VAL}"
+          echo "report-path=${REPORT_PATH}"
+        } >> "${GITHUB_OUTPUT}"
+
+        {
+          echo "### Palomar Verify Audit"
+          echo "- **Verdict:** \`${VERDICT_VAL}\` (\`ok=${OK_VAL}\`)"
+          echo "- **Mode:** \`${INPUT_MODE}\`"
+          echo "- **Trust Profile:** \`${PROFILE_VAL}\`"
+        } >> "${GITHUB_STEP_SUMMARY}"
+
+        cat "${REPORT_PATH}"
+        exit "${RC}"

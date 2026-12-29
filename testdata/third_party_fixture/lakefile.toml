@@ -1,0 +1,9 @@
+name = "RingBufferCert"
+version = "1.0.0"
+defaultTargets = ["RingBufferCert", "Challenge"]
+
+[[lean_lib]]
+name = "RingBufferCert"
+
+[[lean_lib]]
+name = "Challenge"

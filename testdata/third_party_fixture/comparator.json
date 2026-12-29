@@ -1,0 +1,39 @@
+{
+  "schema_version": "palomar.comparator.v1",
+  "project": "RingBufferCert",
+  "lean_toolchain": "leanprover/lean4:v4.37.0",
+  "lake_dir": ".",
+  "challenge_file": "Challenge.lean",
+  "solution_module": "RingBufferCert",
+  "comparator_hash": "ef7a5763f25c2e2ad6744f80835006c19c2e92953448de853fa7216de8a5605e",
+  "theorems": [
+    "challenge_init_valid",
+    "challenge_push_preserves_valid",
+    "challenge_pop_preserves_valid",
+    "challenge_push_increments_count",
+    "challenge_pop_decrements_count",
+    "challenge_full_push_unchanged",
+    "challenge_empty_pop_unchanged",
+    "challenge_conservation_invariant",
+    "challenge_reset_preserves_valid"
+  ],
+  "file_sha256": {
+    "Challenge.lean": "886911f053c1f247e54bf3421e7c63cfc2adad7117bd3029e64519d482fa5a9a",
+    "RingBufferCert.lean": "908da41c6cc11ae83180d1401f70f7c3e1ab37abf445b1e0fe96c9bc6b360ed2",
+    "RingBufferCert/Proofs/RingProofs.lean": "0ba4816cae57edee4ca84097e61391db45a6b8efc67d56e6bc735737bbabdcfb",
+    "RingBufferCert/Spec/SecuritySpec.lean": "90a35ca0b06b223acc9798c8dd8768378095dad8ab008b7d144cf77dd8cd69fe",
+    "formalization.yaml": "d6c318ac7aff0111dfbec9b24cb3e97da2a4492a3d799cfb200ff055932dbfae",
+    "lake-manifest.json": "bba5bf67ce7cd51f8bf4450509066fff4c8f9815518eaf96e2ba2b0956e252d2",
+    "lakefile.toml": "c0d237d6b6fee645cc7cf4be4da48fb1f77468ea7ca2241120d3d78dfefccddb",
+    "lean-toolchain": "32041a819f6cae66777e74d0192fe085aca70cf6933c88130ce8a5a15166341e"
+  },
+  "paranoid_kernel_receipt": {
+    "kernels_passed": [
+      "con-leche",
+      "con-ron",
+      "lean-kernel-challenge",
+      "leanchecker-paranoid",
+      "nanoda_bin"
+    ]
+  }
+}

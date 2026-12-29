@@ -1,0 +1,17 @@
+# Compiled binaries (anchored to repo root so cmd/palomar-verify/ stays tracked)
+/palomar-verify
+/palomar-verify.exe
+*.exe
+*.test
+*.out
+
+# Lean 4 / Lake build artifacts
+**/.lake/
+.lake/
+
+# Local staging outputs
+out/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

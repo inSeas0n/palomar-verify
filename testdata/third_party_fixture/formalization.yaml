@@ -1,0 +1,30 @@
+schema_version: "1.0"
+title: "RingBufferCert: Pure-Init Bounded SPSC Ring Buffer Safety Fixture"
+lean_toolchain: "leanprover/lean4:v4.37.0"
+status:
+  main_results:
+    - declaration: challenge_init_valid
+      file: Challenge.lean
+    - declaration: challenge_push_preserves_valid
+      file: Challenge.lean
+    - declaration: challenge_pop_preserves_valid
+      file: Challenge.lean
+    - declaration: challenge_push_increments_count
+      file: Challenge.lean
+    - declaration: challenge_pop_decrements_count
+      file: Challenge.lean
+    - declaration: challenge_full_push_unchanged
+      file: Challenge.lean
+    - declaration: challenge_empty_pop_unchanged
+      file: Challenge.lean
+    - declaration: challenge_conservation_invariant
+      file: Challenge.lean
+    - declaration: challenge_reset_preserves_valid
+      file: Challenge.lean
+alignment:
+  statements:
+    - name: ValidRing
+      file: RingBufferCert/Spec/SecuritySpec.lean
+    - name: ConservationHolds
+      file: RingBufferCert/Spec/SecuritySpec.lean
+related_formalizations: []
