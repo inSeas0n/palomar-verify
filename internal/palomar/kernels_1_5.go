@@ -92,6 +92,7 @@ func replayExportWithExternalKernels(
 	tmpDir string,
 	ndjsonPath string,
 	label string,
+	allowMissing bool,
 ) (passed []string, skipped []string, violations []string) {
 	nanodaCfgPath := filepath.Join(tmpDir, "nanoda_config.json")
 	cfgBytes, _ := json.Marshal(nanodaConfig{
@@ -138,6 +139,7 @@ func replayExportWithExternalKernels(
 	type kernelResult struct {
 		name string
 		ok   bool
+		skip string
 		viol string
 	}
 	results := make([]kernelResult, len(kernels))
@@ -148,6 +150,14 @@ func replayExportWithExternalKernels(
 			defer wg.Done()
 			exePath, ok := ResolveKernelBin(explicitBinDir, toolchainBinDir, ks.tool)
 			if !ok {
+				if allowMissing {
+					results[i] = kernelResult{
+						name: ks.name,
+						ok:   false,
+						skip: ks.name + ":missing_binary_allowed",
+					}
+					return
+				}
 				results[i] = kernelResult{
 					name: ks.name,
 					ok:   false,
@@ -176,7 +186,9 @@ func replayExportWithExternalKernels(
 	for _, r := range results {
 		if r.ok {
 			passed = append(passed, r.name)
-		} else {
+		} else if r.skip != "" {
+			skipped = append(skipped, r.skip)
+		} else if r.viol != "" {
 			violations = append(violations, r.viol)
 		}
 	}
@@ -223,9 +235,13 @@ func exportAndReplayWithExternalKernels(
 	decls []string,
 	label string,
 	failPrefix string,
+	allowMissing bool,
 ) (passed []string, skipped []string, violations []string, exportFailed bool) {
 	leanExportExe, ok := ResolveKernelBin(explicitBinDir, toolchainBinDir, "leanexport")
 	if !ok {
+		if allowMissing {
+			return nil, []string{"external-ndjson-kernels:leanexport_missing_allowed"}, nil, false
+		}
 		return nil, nil, []string{
 			fmt.Sprintf("%s: leanexport binary missing; set PALOMAR_KERNEL_BIN_DIR or install in Lean toolchain bin/PATH", failPrefix),
 		}, true
@@ -288,7 +304,7 @@ func exportAndReplayWithExternalKernels(
 			)), true
 		}
 
-		kp, ks, kv := replayExportWithExternalKernels(ctx, explicitBinDir, toolchainBinDir, tmpDir, ndjsonPath, chunkLabel)
+		kp, ks, kv := replayExportWithExternalKernels(ctx, explicitBinDir, toolchainBinDir, tmpDir, ndjsonPath, chunkLabel, allowMissing)
 		if multiChunk {
 			_ = os.Remove(ndjsonPath)
 		}
@@ -331,6 +347,7 @@ func verifyStandaloneLeanParanoid(
 	prefix string,
 	explicitBinDir string,
 	mode string,
+	allowMissing bool,
 	absPath string,
 	relSlash string,
 ) (theorems int, passed []string, skipped []string, violations []string) {
@@ -383,7 +400,7 @@ func verifyStandaloneLeanParanoid(
 	leanPath := tmpDir + string(os.PathListSeparator) + libDir
 	p, s, v, expFailed := exportAndReplayWithExternalKernels(
 		ctx, explicitBinDir, binDir, tmpDir, tmpDir, leanPath, modName, decls, relSlash,
-		fmt.Sprintf("paranoid leanexport failed on %s", relSlash),
+		fmt.Sprintf("paranoid leanexport failed on %s", relSlash), allowMissing,
 	)
 	if expFailed {
 		return len(decls), passed, append(skipped, s...), append(violations, v...)
@@ -404,6 +421,7 @@ func verifyLakeProjectParanoid(
 	lakeDir string,
 	explicitBinDir string,
 	mode string,
+	allowMissing bool,
 ) (toolchainTag string, checkedFiles int, theorems int, passed []string, skipped []string, violations []string) {
 	relLake, _ := filepath.Rel(repoPath, lakeDir)
 	relLakeSlash := filepath.ToSlash(relLake)
@@ -538,7 +556,7 @@ func verifyLakeProjectParanoid(
 
 		kp, ks, kv, expFailed := exportAndReplayWithExternalKernels(
 			ctx, explicitBinDir, binDir, lakeDir, tmpDir, leanPath, exportMod, exportDecls, relLakeSlash+"/"+exportMod,
-			fmt.Sprintf("paranoid lake leanexport failed on %s (%s)", relLakeSlash, exportMod),
+			fmt.Sprintf("paranoid lake leanexport failed on %s (%s)", relLakeSlash, exportMod), allowMissing,
 		)
 		if expFailed {
 			skipped = append(skipped, ks...)
@@ -626,7 +644,7 @@ func runParanoidKernels(ctx context.Context, opts AuditOptions, rep *AuditReport
 			for _, fpath := range standaloneFiles {
 				rel, _ := filepath.Rel(opts.RepoPath, fpath)
 				relSlash := filepath.ToSlash(rel)
-				thms, kp, ks, kv := verifyStandaloneLeanParanoid(ctx, prefix, opts.KernelBinDir, opts.Mode, fpath, relSlash)
+				thms, kp, ks, kv := verifyStandaloneLeanParanoid(ctx, prefix, opts.KernelBinDir, opts.Mode, opts.AllowMissingExternalKernels, fpath, relSlash)
 				if thms > 0 {
 					rep.ParanoidCheckedFiles++
 					rep.ParanoidTheoremsChecked += thms
@@ -639,7 +657,7 @@ func runParanoidKernels(ctx context.Context, opts AuditOptions, rep *AuditReport
 	}
 
 	for _, ld := range lakeDirs {
-		tcTag, cf, thms, kp, ks, kv := verifyLakeProjectParanoid(ctx, opts.RepoPath, ld, opts.KernelBinDir, opts.Mode)
+		tcTag, cf, thms, kp, ks, kv := verifyLakeProjectParanoid(ctx, opts.RepoPath, ld, opts.KernelBinDir, opts.Mode, opts.AllowMissingExternalKernels)
 		if rep.LeanToolchain == "" && tcTag != "" {
 			rep.LeanToolchain = tcTag
 		}

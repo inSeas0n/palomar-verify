@@ -1,16 +1,17 @@
-# palomar-verify v1.0.0 — Zero-Dependency Go 7-Kernel Lean 4 Auditor
-> Standalone Go 1.24 CLI (`github.com/inSeas0n/palomar-verify`, 0 external deps, `CGO_ENABLED=0`) and reusable composite GitHub Action (`action.yml`) auditing Lean 4 repositories across Palomar K1..K5 external kernels, K6 `#trusted_closure`, K7 `QED_LEAF` (`arXiv:2612.17783`), `arXiv:2612.19369` C0..C3 / M|T|A trust profiles, and Palomar contract manifests with strict `zero_writes` verification.
+# palomar-verify v1.1.0 — Zero-Dependency Go 8-Kernel Lean 4 Auditor
+> Standalone Go 1.24 CLI (`github.com/inSeas0n/palomar-verify`, 0 external deps, `CGO_ENABLED=0`) and GitHub Action (`action.yml`) auditing Lean 4 repositories across Palomar K1..K5 external kernels, K6 `#trusted_closure`, K7 `QED_LEAF` (`arXiv:2612.17783`), compiled-`.olean` `Expr` K8 `Refuto` (`arXiv:2612.29792` + optional Z3 `QF_LIA`), `arXiv:2612.19369` C0..C3 / M|T|A profiles, and Palomar contracts with strict `zero_writes`.
 > Author: Jordan D. Endres (Independent Researcher, ORCID 0009-0007-1081-324X, https://jordanendres.com). AI assistance: Gemini 4 Neon xHigh. Independent research; not affiliated with Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.
 
-## Capabilities & Modes
-- `--mode=full7`: Fail-closed K1 (`lean` Challenge/Axioms) + chunked (`<=22 KiB`) `leanexport` replay across `leanchecker-paranoid`, `nanoda_bin`, `con-leche`, `con-ron` + optional `lean4lean` + K6 `#trusted_closure` + K7 `QED_LEAF`.
-- `--mode=lean-k167`: Minimal CI mode running K1 + K6 + K7 without external NDJSON kernels (`palomar_7kernel_passed: false`).
-- K7 Phase 1 zero-import gate: source scan + passive `Lean.readModuleData` blocks rogue initializers strictly before Phase 2 (`phase2_compiled_scanned: false`).
-- Escapes: 9/9 live Lean 4.37.0 escapes caught (`Proofs/` def, inline `.match_1`, source & `.olean`-only `initialize`, `@[implemented_by]`, `@[extern]`, `partial`, `debug.skipKernelTC`/`sorry`/`native_decide`, tampered `comparator.json`).
+## Commands & Kernels
+- `verify [--repo <dir>] [--kernels all|1-5|6-8] [--require-palomar-contract] [--allow-missing-external-kernels] [--z3 auto|off|require] [--json] [--pretty] [--strip-host-paths] [--out <file>]`
+- `audit <repo> [--mode=full8|full7|lean-k167] [--z3=auto|off|require]` (Palomar 8/8 default)
+- `self-test [--json] [--pretty]`: hermetic TempDir build & audit of `MiniMerkle` (8/8 PASS) + `9/9` live Lean 4.37.0 K6/K7/K8 escapes (100% caught, including K7 Phase-1 binary-only `.olean` block `phase2_compiled_scanned=false` and K8 `v01..v03` passing K1-K7 with `[]` axioms while refuted by K8).
+- Exit codes: `0` PASS, `1` VERIFICATION_FAILED, `2` CLI_OR_ENV_ERROR.
 
 ## Key Files
-- `cmd/palomar-verify/main.go`: CLI (`audit`, `version`, `--strip-host-paths`, `--pretty`, `--check-contract`/`--no-contract`)
-- `internal/palomar/`: Zero-dep Go engine (`audit.go`, `kernels_1_5.go`, `kernel67.go`, `contract.go`, `lexer.go`, `toolchain.go`, `fingerprint.go`, `palomar_test.go`)
-- `action.yml`, `.github/workflows/ci.yml`: Reusable GitHub Action & zero-dep CI
-- `testdata/third_party_fixture/`: Independent Pure-`Init` Lean 4.37.0 `RingBufferCert` fixture (7/7 Palomar)
-- `testdata/escapes_k6_k7/`: Hard-negative K6/K7 escape controls
+- `cmd/palomar-verify/main.go`: CLI (`verify`, `audit`, `self-test`, `version`)
+- `fixtures.go`: `//go:embed` bundle for hermetic `self-test`
+- `internal/palomar/`: Zero-dep Go engine (`audit.go`, `kernels_1_5.go`, `kernel67.go`, `kernel8_refuto.go`, `selftest.go`, `contract.go`, `lexer.go`, `toolchain.go`, `fingerprint.go`, `palomar_test.go`)
+- `action.yml`, `.github/workflows/ci.yml`: Reusable 8-kernel GitHub Action & zero-dep CI
+- `testdata/third_party_fixture/`: Pure-`Init` Lean 4.37.0 `MiniMerkle` (RFC 6962 `0x00`/`0x01`, 8/8 Palomar)
+- `testdata/escapes_k6_k7_k8/`: `9/9` live K6/K7/K8 escape & vacuity controls

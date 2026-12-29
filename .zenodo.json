@@ -1,11 +1,11 @@
 {
-  "title": "palomar-verify: Standalone Zero-Dependency Go 7-Kernel Lean 4 Formal Verification Auditor and GitHub Action",
+  "title": "palomar-verify: Standalone Zero-Dependency Go 8-Kernel Lean 4 Formal Verification Auditor and GitHub Action",
   "upload_type": "software",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publication_date": "2026-12-29",
   "license": "MIT",
   "access_right": "open",
-  "description": "Standalone zero-dependency Go 1.24 7-kernel Lean 4 formal verification auditor and reusable GitHub Action implementing Palomar K1..K5 multi-kernel replay, K6 #trusted_closure statement-smuggling audit, K7 QED_LEAF zero-import execution-boundary gate (arXiv:2612.17783), arXiv:2612.19369 C0..C3 / M|T|A trust profiling, and Palomar contract validation. Directed by Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh. Independent research by Jordan D. Endres; not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.",
+  "description": "Standalone zero-dependency Go 1.24 8-kernel Lean 4 formal verification auditor and reusable GitHub Action implementing Palomar K1..K5 multi-kernel replay, K6 #trusted_closure statement-smuggling audit, K7 QED_LEAF zero-import execution-boundary gate (arXiv:2612.17783), K8 compiled-.olean Expr Refuto vacuity and Padoa-separation audit (arXiv:2612.29792) with optional Z3 QF_LIA escalation, arXiv:2612.19369 C0..C3 / M|T|A trust profiling, Palomar contract validation, verify and self-test CLI commands, the Pure-Init Lean 4.37.0 MiniMerkle 8/8 fixture, and 9/9 live K6/K7/K8 escape fixtures. Directed by Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh. Independent research by Jordan D. Endres; not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.",
   "creators": [
     {
       "name": "Endres, Jordan D.",
@@ -19,6 +19,8 @@
     "multi-kernel-verification",
     "trusted-closure",
     "qed-leaf",
+    "refuto",
+    "padoa-separation",
     "github-action",
     "zero-dependency-go"
   ],

@@ -46,7 +46,7 @@ jobs:
           "${RUNNER_TEMP}/palomar-verify" version --pretty
 
   lean-dogfood:
-    name: Lean 4.37.0 Dogfood & Escape Suite
+    name: Lean 4.37.0 Self-Test (9/9 Escapes) & MiniMerkle Verify
     runs-on: ubuntu-latest
     env:
       CGO_ENABLED: "0"
@@ -67,13 +67,17 @@ jobs:
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.37.0
           echo "${HOME}/.elan/bin" >> "${GITHUB_PATH}"
 
-      - name: Run full K6/K7/Contract Go test suite
-        run: go test -v -count=1 -run 'TestDecide|TestStrip|TestHardNegative' ./...
-
-      - name: Build third-party fixture in temp dir and dogfood CLI
+      - name: Build static palomar-verify binary and run hermetic self-test
         run: |
-          FIX_DIR="${RUNNER_TEMP}/ringbuffercert"
+          go build -trimpath -o "${RUNNER_TEMP}/palomar-verify" ./cmd/palomar-verify
+          "${RUNNER_TEMP}/palomar-verify" self-test --pretty --strip-host-paths
+
+      - name: Run full Go test suite with Lean 4.37.0
+        run: go test -v -count=1 ./...
+
+      - name: Dogfood verify CLI on MiniMerkle fixture in temp dir
+        run: |
+          FIX_DIR="${RUNNER_TEMP}/minimerkle"
           cp -R testdata/third_party_fixture "${FIX_DIR}"
           (cd "${FIX_DIR}" && lake build)
-          go build -trimpath -o "${RUNNER_TEMP}/palomar-verify" ./cmd/palomar-verify
-          "${RUNNER_TEMP}/palomar-verify" audit "${FIX_DIR}" --mode=lean-k167 --check-contract --pretty --strip-host-paths
+          "${RUNNER_TEMP}/palomar-verify" verify --repo "${FIX_DIR}" --kernels all --require-palomar-contract --allow-missing-external-kernels --z3 auto --pretty --strip-host-paths

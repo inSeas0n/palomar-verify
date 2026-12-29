@@ -449,6 +449,8 @@ type k67ExecPayload struct {
 		Dep       string `json:"dep"`
 		DepModule string `json:"dep_module"`
 	} `json:"smuggled"`
+	K8Specs    []k8SpecPayload    `json:"k8_specs"`
+	K8Theorems []k8TheoremPayload `json:"k8_theorems"`
 }
 
 func runPhase2CompiledKernel67(
@@ -623,6 +625,8 @@ def collectStatementSmuggling (env : Environment) (thmStr : String) : List Strin
             walk fuel' (nextDeps ++ rest) visited' acc'
     walk 4096 cinfo.type.getUsedConstants.toList {} []
 
+%s
+
 def main : IO Unit := do
   let env ← importModules #[%s] {}
   let mods := (env.header.moduleNames.toList.map toString).filter fun m => (!isInitModule m) && (!isVendorModule m)
@@ -636,6 +640,8 @@ def main : IO Unit := do
     let (row, _) ← (auditTargetAxioms env t).toIO ctx st
     axRows := axRows ++ [row]
     smugRows := smugRows ++ collectStatementSmuggling env t
+  let k8Specs := k8ExtractSpecs env
+  let k8Theorems := k8ExtractTheorems env targets
   IO.println %s
   IO.println (
     "{" ++
@@ -644,7 +650,9 @@ def main : IO Unit := do
       "\"theorems_scanned\":" ++ toString thms ++ "," ++
       "\"findings\":" ++ jsonList findings ++ "," ++
       "\"axioms\":" ++ jsonList axRows ++ "," ++
-      "\"smuggled\":" ++ jsonList smugRows ++
+      "\"smuggled\":" ++ jsonList smugRows ++ "," ++
+      "\"k8_specs\":" ++ jsonList k8Specs ++ "," ++
+      "\"k8_theorems\":" ++ jsonList k8Theorems ++
     "}"
   )
   IO.println %s
@@ -652,7 +660,7 @@ def main : IO Unit := do
 end PalomarKernel67Inspector
 
 #eval PalomarKernel67Inspector.main
-`, incCoreLit, strings.Join(modStructs, ", "), strings.Join(thmLits, ", "), leanQuoteString(k67ExecStart), leanQuoteString(k67ExecEnd))
+`, incCoreLit, k8LeanExtractorSnippet, strings.Join(modStructs, ", "), strings.Join(thmLits, ", "), leanQuoteString(k67ExecStart), leanQuoteString(k67ExecEnd))
 
 	tmpDir, err := os.MkdirTemp("", "palomar-k67-exec-*")
 	if err != nil {
@@ -702,9 +710,9 @@ func isConstellationCoreRepo(repoPath string, lakeDirs []string) bool {
 	return false
 }
 
-func runKernel67(ctx context.Context, repoPath string, lakeDirs []string, rep *AuditReport) {
+func runKernel67(ctx context.Context, repoPath string, lakeDirs []string, rep *AuditReport) ([]k8SpecPayload, []k8TheoremPayload) {
 	if rep.LeanPosFiles == 0 {
-		return
+		return nil, nil
 	}
 
 	k6 := &Kernel6Report{
@@ -722,13 +730,15 @@ func runKernel67(ctx context.Context, repoPath string, lakeDirs []string, rep *A
 		rep.Kernel6TrustedClosure = k6
 		rep.Kernel7QedLeaf = k7
 		rep.Violations = append(rep.Violations, "kernel67: no Lake project (lakefile.toml/lakefile.lean) found for compiled .olean audit")
-		return
+		return nil, nil
 	}
 
 	includeCore := isConstellationCoreRepo(repoPath, lakeDirs)
 	totalMissingTargets := 0
 	totalForbiddenAxioms := 0
 	anyPhase2Scanned := false
+	var allK8Specs []k8SpecPayload
+	var allK8Theorems []k8TheoremPayload
 
 	for _, ld := range lakeDirs {
 		oleans := discoverBuiltOleans(ld, includeCore)
@@ -772,6 +782,8 @@ func runKernel67(ctx context.Context, repoPath string, lakeDirs []string, rep *A
 		k7.ModulesScanned += len(payload.Modules)
 		k7.DeclsScanned += payload.DeclsScanned
 		k7.TheoremsScanned += payload.TheoremsScanned
+		allK8Specs = append(allK8Specs, payload.K8Specs...)
+		allK8Theorems = append(allK8Theorems, payload.K8Theorems...)
 
 		for _, f := range payload.Findings {
 			if f.Kind == "partial" && isCliDriverOnlyModule(f.Module) {
@@ -794,6 +806,9 @@ func runKernel67(ctx context.Context, repoPath string, lakeDirs []string, rep *A
 				totalMissingTargets++
 				rep.Violations = append(rep.Violations, fmt.Sprintf("kernel67 target theorem not found in compiled .olean: %s", ax.TheoremName))
 				continue
+			}
+			if len(ax.Axioms) == 0 {
+				k7.ZeroAxiomTargets++
 			}
 			for _, a := range ax.Axioms {
 				if !k7AllowedStandardAxioms[a] {
@@ -849,4 +864,5 @@ func runKernel67(ctx context.Context, repoPath string, lakeDirs []string, rep *A
 		rep.KernelsPassed = DedupStrings(append(rep.KernelsPassed, "kernel7-qed-leaf"))
 	}
 	slices.Sort(rep.KernelsPassed)
+	return allK8Specs, allK8Theorems
 }

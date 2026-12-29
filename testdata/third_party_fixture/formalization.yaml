@@ -1,30 +1,34 @@
 schema_version: "1.0"
-title: "RingBufferCert: Pure-Init Bounded SPSC Ring Buffer Safety Fixture"
+title: "MiniMerkle: Pure-Init RFC 6962 Domain-Separated Merkle Proof Fixture"
 lean_toolchain: "leanprover/lean4:v4.37.0"
 status:
   main_results:
-    - declaration: challenge_init_valid
+    - declaration: challenge_domain_tags_disjoint
       file: Challenge.lean
-    - declaration: challenge_push_preserves_valid
+    - declaration: challenge_leaf_node_preimage_disjoint
       file: Challenge.lean
-    - declaration: challenge_pop_preserves_valid
+    - declaration: challenge_leaf_tag_valid
       file: Challenge.lean
-    - declaration: challenge_push_increments_count
+    - declaration: challenge_node_tag_valid
       file: Challenge.lean
-    - declaration: challenge_pop_decrements_count
+    - declaration: challenge_empty_path_root_eq
       file: Challenge.lean
-    - declaration: challenge_full_push_unchanged
+    - declaration: challenge_verify_empty_path_self
       file: Challenge.lean
-    - declaration: challenge_empty_pop_unchanged
+    - declaration: challenge_verify_inclusion_sound
       file: Challenge.lean
-    - declaration: challenge_conservation_invariant
+    - declaration: challenge_append_leaf_preserves_valid
       file: Challenge.lean
-    - declaration: challenge_reset_preserves_valid
+    - declaration: challenge_bounds_preserve_on_append
+      file: Challenge.lean
+    - declaration: challenge_nonvac_valid_claim_witness
       file: Challenge.lean
 alignment:
   statements:
-    - name: ValidRing
-      file: RingBufferCert/Spec/SecuritySpec.lean
-    - name: ConservationHolds
-      file: RingBufferCert/Spec/SecuritySpec.lean
+    - name: ValidDomainTag
+      file: MiniMerkle/Spec/MerkleSpec.lean
+    - name: ValidInclusionBounds
+      file: MiniMerkle/Spec/MerkleSpec.lean
+    - name: ValidClaim
+      file: MiniMerkle/Spec/MerkleSpec.lean
 related_formalizations: []

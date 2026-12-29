@@ -1,9 +1,9 @@
-name = "RingBufferCert"
+name = "MiniMerkle"
 version = "1.0.0"
-defaultTargets = ["RingBufferCert", "Challenge"]
+defaultTargets = ["MiniMerkle", "Challenge"]
 
 [[lean_lib]]
-name = "RingBufferCert"
+name = "MiniMerkle"
 
 [[lean_lib]]
 name = "Challenge"
