@@ -165,16 +165,27 @@ func replayExportWithExternalKernels(
 				}
 				return
 			}
-			outStr, errStr, err := runBoundedCmd(ctx, 90*time.Second, tmpDir, nil, exePath, ks.args...)
+			var exportBytes int64
+			if fi, stErr := os.Stat(ndjsonPath); stErr == nil {
+				exportBytes = fi.Size()
+			}
+			extraEnv := MimallocEnv(mimallocCollectFromCtx(ctx))
+			outStr, errStr, err := runBoundedCmd(ctx, 90*time.Second, tmpDir, extraEnv, exePath, ks.args...)
 			if err != nil {
 				detail := clipSnippet(errStr, 200)
 				if detail == "" {
 					detail = clipSnippet(outStr, 200)
 				}
+				code := ExtractExitCode(err)
+				verdict := ClassifyKernelExecution(code, err, errStr, exportBytes, DefaultMaxExportBytes)
+				msg := fmt.Sprintf("paranoid kernel %s rejected %s: %v (%s)", ks.name, label, err, detail)
+				if verdict != KernelVerdictReject {
+					msg = fmt.Sprintf("paranoid kernel %s %s on %s (exit=%d): %s", ks.name, verdict, label, code, detail)
+				}
 				results[i] = kernelResult{
 					name: ks.name,
 					ok:   false,
-					viol: fmt.Sprintf("paranoid kernel %s rejected %s: %v (%s)", ks.name, label, err, detail),
+					viol: msg,
 				}
 				return
 			}
@@ -607,6 +618,7 @@ func discoverLakeAndLeanFiles(repoPath string) (lakeDirs []string, posLeanFiles 
 }
 
 func runParanoidKernels(ctx context.Context, opts AuditOptions, rep *AuditReport) []string {
+	ctx = withMimallocCollect(ctx, opts.MimallocGenericCollect)
 	lakeDirs, posLeanFiles := discoverLakeAndLeanFiles(opts.RepoPath)
 	if rep.LeanPosFiles == 0 {
 		return lakeDirs

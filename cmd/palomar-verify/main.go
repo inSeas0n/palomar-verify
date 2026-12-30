@@ -20,6 +20,9 @@ func usage() string {
 Usage:
   palomar-verify verify [--repo <dir>] [flags]
   palomar-verify audit <repo-path> [flags]
+  palomar-verify slice-export --in <export.ndjson> --target <Decl>[,<Decl>...] --out <cone.ndjson> [flags]
+  palomar-verify replay-export --solution-export <file.ndjson> [--challenge-export <file.ndjson>] [flags]
+  palomar-verify spec-audit --challenge <Challenge.lean> [--comparator <comparator.json>] [--lakefile <lakefile.toml>] [flags]
   palomar-verify keygen --out <key.json> [--pub-out <pub.json>] [--name <label>] [--pretty]
   palomar-verify attest --repo <dir> --signer-key <key.json> --witness-keys <k1,k2,...> [flags]
   palomar-verify verify-attestation --bundle <bundle.json> --trust-root <root.json> [--policy <policy.json>] [--repo <dir>] [flags]
@@ -34,6 +37,7 @@ Verify Flags:
   --allow-missing-external-kernels  Allow absent K2..K5 external NDJSON binaries (sets palomar_8kernel_passed=false)
   --z3 auto|off|require             Z3 QF_LIA SMT-LIB2 escalation for Kernel #8 Refuto (default: auto)
   --kernel-bin-dir <dir>            Override directory for external kernel binaries (or set PALOMAR_KERNEL_BIN_DIR)
+  --mimalloc-collect <int>          Set MIMALLOC_GENERIC_COLLECT=<int> for large-export kernel replay (e.g. 1000000)
   --json                            Emit JSON output (default)
   --pretty                          Pretty-print JSON output
   --strip-host-paths                Sanitize host paths and omit volatile duration_ms for archival receipts
@@ -175,6 +179,26 @@ func runVerifyCLI(args []string) int {
 			opts.KernelBinDir = args[i]
 		case strings.HasPrefix(arg, "--kernel-bin-dir="):
 			opts.KernelBinDir = strings.TrimPrefix(arg, "--kernel-bin-dir=")
+		case arg == "--mimalloc-collect":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --mimalloc-collect")
+				return 2
+			}
+			i++
+			v, pErr := strconv.Atoi(args[i])
+			if pErr != nil || v < 0 {
+				fmt.Fprintf(os.Stderr, "error: invalid --mimalloc-collect %q\n", args[i])
+				return 2
+			}
+			opts.MimallocGenericCollect = v
+		case strings.HasPrefix(arg, "--mimalloc-collect="):
+			raw := strings.TrimPrefix(arg, "--mimalloc-collect=")
+			v, pErr := strconv.Atoi(raw)
+			if pErr != nil || v < 0 {
+				fmt.Fprintf(os.Stderr, "error: invalid --mimalloc-collect %q\n", raw)
+				return 2
+			}
+			opts.MimallocGenericCollect = v
 		case arg == "--out":
 			if i+1 >= len(args) {
 				fmt.Fprintln(os.Stderr, "error: missing value for --out")
@@ -280,6 +304,26 @@ func runAuditCLI(args []string) int {
 			opts.KernelBinDir = args[i]
 		case strings.HasPrefix(arg, "--kernel-bin-dir="):
 			opts.KernelBinDir = strings.TrimPrefix(arg, "--kernel-bin-dir=")
+		case arg == "--mimalloc-collect":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --mimalloc-collect")
+				return 2
+			}
+			i++
+			v, pErr := strconv.Atoi(args[i])
+			if pErr != nil || v < 0 {
+				fmt.Fprintf(os.Stderr, "error: invalid --mimalloc-collect %q\n", args[i])
+				return 2
+			}
+			opts.MimallocGenericCollect = v
+		case strings.HasPrefix(arg, "--mimalloc-collect="):
+			raw := strings.TrimPrefix(arg, "--mimalloc-collect=")
+			v, pErr := strconv.Atoi(raw)
+			if pErr != nil || v < 0 {
+				fmt.Fprintf(os.Stderr, "error: invalid --mimalloc-collect %q\n", raw)
+				return 2
+			}
+			opts.MimallocGenericCollect = v
 		case arg == "--out":
 			if i+1 >= len(args) {
 				fmt.Fprintln(os.Stderr, "error: missing value for --out")
@@ -946,6 +990,286 @@ func runVerifyAttestationCLI(args []string) int {
 	return 0
 }
 
+func runSliceExportCLI(args []string) int {
+	opts := palomar.NDJSONSliceOptions{}
+	pretty := false
+	reportOut := ""
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--help" || arg == "-h":
+			fmt.Println(usage())
+			return 0
+		case arg == "--pretty":
+			pretty = true
+		case arg == "--json":
+		case arg == "--in":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --in")
+				return 2
+			}
+			i++
+			opts.InputPath = args[i]
+		case strings.HasPrefix(arg, "--in="):
+			opts.InputPath = strings.TrimPrefix(arg, "--in=")
+		case arg == "--out":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --out")
+				return 2
+			}
+			i++
+			opts.OutputPath = args[i]
+		case strings.HasPrefix(arg, "--out="):
+			opts.OutputPath = strings.TrimPrefix(arg, "--out=")
+		case arg == "--report-out":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --report-out")
+				return 2
+			}
+			i++
+			reportOut = args[i]
+		case strings.HasPrefix(arg, "--report-out="):
+			reportOut = strings.TrimPrefix(arg, "--report-out=")
+		case arg == "--target":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --target")
+				return 2
+			}
+			i++
+			for _, tok := range strings.Split(args[i], ",") {
+				if t := strings.TrimSpace(tok); t != "" {
+					opts.Targets = append(opts.Targets, t)
+				}
+			}
+		case strings.HasPrefix(arg, "--target="):
+			for _, tok := range strings.Split(strings.TrimPrefix(arg, "--target="), ",") {
+				if t := strings.TrimSpace(tok); t != "" {
+					opts.Targets = append(opts.Targets, t)
+				}
+			}
+		case arg == "--max-expr-budget":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --max-expr-budget")
+				return 2
+			}
+			i++
+			v, err := strconv.Atoi(args[i])
+			if err != nil || v < 0 {
+				fmt.Fprintf(os.Stderr, "error: invalid --max-expr-budget %q\n", args[i])
+				return 2
+			}
+			opts.MaxExprBudget = v
+		case strings.HasPrefix(arg, "--max-expr-budget="):
+			raw := strings.TrimPrefix(arg, "--max-expr-budget=")
+			v, err := strconv.Atoi(raw)
+			if err != nil || v < 0 {
+				fmt.Fprintf(os.Stderr, "error: invalid --max-expr-budget %q\n", raw)
+				return 2
+			}
+			opts.MaxExprBudget = v
+		default:
+			fmt.Fprintf(os.Stderr, "error: unknown slice-export flag %q\n", arg)
+			return 2
+		}
+	}
+	rep := palomar.SliceNDJSONExport(opts)
+	if rc := emitJSON(rep, pretty, reportOut); rc != 0 {
+		return rc
+	}
+	if !rep.OK {
+		return 1
+	}
+	return 0
+}
+
+func runReplayExportCLI(args []string) int {
+	opts := palomar.ReplayExportOptions{}
+	pretty := false
+	outPath := ""
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--help" || arg == "-h":
+			fmt.Println(usage())
+			return 0
+		case arg == "--pretty":
+			pretty = true
+		case arg == "--json":
+		case arg == "--allow-missing-external-kernels":
+			opts.AllowMissingExternalKernels = true
+		case arg == "--strip-host-paths":
+			opts.StripHostPaths = true
+		case arg == "--solution-export":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --solution-export")
+				return 2
+			}
+			i++
+			opts.SolutionExportPath = args[i]
+		case strings.HasPrefix(arg, "--solution-export="):
+			opts.SolutionExportPath = strings.TrimPrefix(arg, "--solution-export=")
+		case arg == "--challenge-export":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --challenge-export")
+				return 2
+			}
+			i++
+			opts.ChallengeExportPath = args[i]
+		case strings.HasPrefix(arg, "--challenge-export="):
+			opts.ChallengeExportPath = strings.TrimPrefix(arg, "--challenge-export=")
+		case arg == "--kernel-bin-dir":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --kernel-bin-dir")
+				return 2
+			}
+			i++
+			opts.KernelBinDir = args[i]
+		case strings.HasPrefix(arg, "--kernel-bin-dir="):
+			opts.KernelBinDir = strings.TrimPrefix(arg, "--kernel-bin-dir=")
+		case arg == "--mimalloc-collect":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --mimalloc-collect")
+				return 2
+			}
+			i++
+			v, err := strconv.Atoi(args[i])
+			if err != nil || v < 0 {
+				fmt.Fprintf(os.Stderr, "error: invalid --mimalloc-collect %q\n", args[i])
+				return 2
+			}
+			opts.MimallocGenericCollect = v
+		case strings.HasPrefix(arg, "--mimalloc-collect="):
+			raw := strings.TrimPrefix(arg, "--mimalloc-collect=")
+			v, err := strconv.Atoi(raw)
+			if err != nil || v < 0 {
+				fmt.Fprintf(os.Stderr, "error: invalid --mimalloc-collect %q\n", raw)
+				return 2
+			}
+			opts.MimallocGenericCollect = v
+		case arg == "--max-export-bytes":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --max-export-bytes")
+				return 2
+			}
+			i++
+			v, err := strconv.ParseInt(args[i], 10, 64)
+			if err != nil || v < 0 {
+				fmt.Fprintf(os.Stderr, "error: invalid --max-export-bytes %q\n", args[i])
+				return 2
+			}
+			opts.MaxExportBytes = v
+		case strings.HasPrefix(arg, "--max-export-bytes="):
+			raw := strings.TrimPrefix(arg, "--max-export-bytes=")
+			v, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || v < 0 {
+				fmt.Fprintf(os.Stderr, "error: invalid --max-export-bytes %q\n", raw)
+				return 2
+			}
+			opts.MaxExportBytes = v
+		case arg == "--out":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --out")
+				return 2
+			}
+			i++
+			outPath = args[i]
+		case strings.HasPrefix(arg, "--out="):
+			outPath = strings.TrimPrefix(arg, "--out=")
+		default:
+			fmt.Fprintf(os.Stderr, "error: unknown replay-export flag %q\n", arg)
+			return 2
+		}
+	}
+	rep := palomar.ReplayExport(context.Background(), opts)
+	if rc := emitJSON(rep, pretty, outPath); rc != 0 {
+		return rc
+	}
+	if !rep.OK {
+		return 1
+	}
+	return 0
+}
+
+func runSpecAuditCLI(args []string) int {
+	opts := palomar.SpecAuditOptions{MaxSpecRatioPct: 500}
+	pretty := false
+	outPath := ""
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--help" || arg == "-h":
+			fmt.Println(usage())
+			return 0
+		case arg == "--pretty":
+			pretty = true
+		case arg == "--json":
+		case arg == "--label":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --label")
+				return 2
+			}
+			i++
+			opts.RepoLabel = args[i]
+		case strings.HasPrefix(arg, "--label="):
+			opts.RepoLabel = strings.TrimPrefix(arg, "--label=")
+		case arg == "--challenge":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --challenge")
+				return 2
+			}
+			i++
+			opts.ChallengePath = args[i]
+		case strings.HasPrefix(arg, "--challenge="):
+			opts.ChallengePath = strings.TrimPrefix(arg, "--challenge=")
+		case arg == "--comparator":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --comparator")
+				return 2
+			}
+			i++
+			opts.ComparatorPath = args[i]
+		case strings.HasPrefix(arg, "--comparator="):
+			opts.ComparatorPath = strings.TrimPrefix(arg, "--comparator=")
+		case arg == "--lakefile":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --lakefile")
+				return 2
+			}
+			i++
+			opts.LakefilePath = args[i]
+		case strings.HasPrefix(arg, "--lakefile="):
+			opts.LakefilePath = strings.TrimPrefix(arg, "--lakefile=")
+		case arg == "--repo-root":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --repo-root")
+				return 2
+			}
+			i++
+			opts.RepoRoot = args[i]
+		case strings.HasPrefix(arg, "--repo-root="):
+			opts.RepoRoot = strings.TrimPrefix(arg, "--repo-root=")
+		case arg == "--out":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --out")
+				return 2
+			}
+			i++
+			outPath = args[i]
+		case strings.HasPrefix(arg, "--out="):
+			outPath = strings.TrimPrefix(arg, "--out=")
+		default:
+			fmt.Fprintf(os.Stderr, "error: unknown spec-audit flag %q\n", arg)
+			return 2
+		}
+	}
+	rep, err := palomar.AuditSpecCone(opts)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		return 2
+	}
+	return emitJSON(rep, pretty, outPath)
+}
+
 func main() {
 	os.Exit(run(os.Args[1:]))
 }
@@ -960,6 +1284,12 @@ func run(args []string) int {
 		return runVerifyCLI(args[1:])
 	case "audit":
 		return runAuditCLI(args[1:])
+	case "slice-export":
+		return runSliceExportCLI(args[1:])
+	case "replay-export":
+		return runReplayExportCLI(args[1:])
+	case "spec-audit":
+		return runSpecAuditCLI(args[1:])
 	case "keygen":
 		return runKeygenCLI(args[1:])
 	case "attest":

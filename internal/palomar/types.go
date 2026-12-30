@@ -1,7 +1,7 @@
 package palomar
 
 // Version is the semantic release version of palomar-verify.
-const Version = "1.2.1"
+const Version = "1.3.0"
 
 // Kernel7SchemaVersion identifies the QED_LEAF Kernel #7 receipt schema.
 const Kernel7SchemaVersion = "palomar.kernel7.qed_leaf.go.v1"
@@ -52,6 +52,7 @@ type AuditOptions struct {
 	Z3Mode                      string // auto | off | require (empty defaults to auto)
 	KernelBinDir                string
 	StripHostPaths              bool
+	MimallocGenericCollect      int
 }
 
 // Kernel6Finding records a single statement-closure smuggling dependency from
@@ -161,35 +162,36 @@ type ContractReport struct {
 
 // AuditReport is the canonical machine-readable output of palomar-verify.
 type AuditReport struct {
-	OK                      bool              `json:"ok"`
-	Verdict                 string            `json:"verdict"` // PASS | FAIL | INCONCLUSIVE
-	Version                 string            `json:"version"`
-	Mode                    string            `json:"mode"`
-	Kernels                 string            `json:"kernels,omitempty"`
-	Repo                    string            `json:"repo"`
-	RepoPath                string            `json:"repo_path,omitempty"`
-	LeanToolchain           string            `json:"lean_toolchain,omitempty"`
-	LeanLexicalClean        bool              `json:"lean_lexical_clean"`
-	LeanTotalFiles          int               `json:"lean_total_files"`
-	LeanPosFiles            int               `json:"lean_pos_files"`
-	LeanNegFiles            int               `json:"lean_neg_files"`
-	LeanPosTheorems         int               `json:"lean_pos_theorems"`
-	ToolingUnsafeFiles      []string          `json:"tooling_unsafe_files,omitempty"`
-	ComparatorHash          string            `json:"comparator_hash,omitempty"`
-	KernelsPassed           []string          `json:"kernels_passed"`
-	KernelsSkipped          []string          `json:"kernels_skipped,omitempty"`
-	ParanoidCheckedFiles    int               `json:"paranoid_checked_files"`
-	ParanoidTheoremsChecked int               `json:"paranoid_theorems_checked"`
-	Kernel6TrustedClosure   *Kernel6Report    `json:"kernel6_trusted_closure,omitempty"`
-	Kernel7QedLeaf          *Kernel7Report    `json:"kernel7_qed_leaf,omitempty"`
-	Kernel8Refuto           *Kernel8Report    `json:"kernel8_refuto,omitempty"`
-	Contract                *ContractReport   `json:"contract,omitempty"`
-	TrustProfile            *LeanTrustProfile `json:"trust_profile,omitempty"`
-	Palomar7KernelPassed    bool              `json:"palomar_7kernel_passed"`
-	Palomar8KernelPassed    bool              `json:"palomar_8kernel_passed"`
-	ZeroWrites              bool              `json:"zero_writes"`
-	DurationMs              int64             `json:"duration_ms,omitempty"`
-	Violations              []string          `json:"violations"`
+	OK                      bool                     `json:"ok"`
+	Verdict                 string                   `json:"verdict"` // PASS | FAIL | INCONCLUSIVE
+	Version                 string                   `json:"version"`
+	Mode                    string                   `json:"mode"`
+	Kernels                 string                   `json:"kernels,omitempty"`
+	Repo                    string                   `json:"repo"`
+	RepoPath                string                   `json:"repo_path,omitempty"`
+	LeanToolchain           string                   `json:"lean_toolchain,omitempty"`
+	LeanLexicalClean        bool                     `json:"lean_lexical_clean"`
+	LeanTotalFiles          int                      `json:"lean_total_files"`
+	LeanPosFiles            int                      `json:"lean_pos_files"`
+	LeanNegFiles            int                      `json:"lean_neg_files"`
+	LeanPosTheorems         int                      `json:"lean_pos_theorems"`
+	ToolingUnsafeFiles      []string                 `json:"tooling_unsafe_files,omitempty"`
+	ComparatorHash          string                   `json:"comparator_hash,omitempty"`
+	KernelsPassed           []string                 `json:"kernels_passed"`
+	KernelsSkipped          []string                 `json:"kernels_skipped,omitempty"`
+	KernelOutcomes          []KernelExecutionOutcome `json:"kernel_outcomes,omitempty"`
+	ParanoidCheckedFiles    int                      `json:"paranoid_checked_files"`
+	ParanoidTheoremsChecked int                      `json:"paranoid_theorems_checked"`
+	Kernel6TrustedClosure   *Kernel6Report           `json:"kernel6_trusted_closure,omitempty"`
+	Kernel7QedLeaf          *Kernel7Report           `json:"kernel7_qed_leaf,omitempty"`
+	Kernel8Refuto           *Kernel8Report           `json:"kernel8_refuto,omitempty"`
+	Contract                *ContractReport          `json:"contract,omitempty"`
+	TrustProfile            *LeanTrustProfile        `json:"trust_profile,omitempty"`
+	Palomar7KernelPassed    bool                     `json:"palomar_7kernel_passed"`
+	Palomar8KernelPassed    bool                     `json:"palomar_8kernel_passed"`
+	ZeroWrites              bool                     `json:"zero_writes"`
+	DurationMs              int64                    `json:"duration_ms,omitempty"`
+	Violations              []string                 `json:"violations"`
 }
 
 // SelfTestCaseResult summarizes one fixture verification inside `palomar-verify self-test`.
