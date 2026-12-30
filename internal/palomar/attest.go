@@ -456,16 +456,16 @@ func DefaultAdmissionPolicy() AdmissionPolicy {
 
 // AttestOptions configures `palomar-verify attest`.
 type AttestOptions struct {
-	AuditOpts       AuditOptions
-	SignerPriv      ed25519.PrivateKey
-	WitnessPrivs    []ed25519.PrivateKey
-	WitnessKeys     []AttestationKeyFile // optional full witness set (may exceed WitnessPrivs for t-of-n)
-	Origin          string
-	FByzantine      int
-	PriorLeaves     [][]byte // optional prior transparency log entries before appending this bundle
-	ExtraSubjects   []string // relative paths within RepoPath to bind in in-toto subjects
-	TcbPctOverride  *float64
-	Metadata        map[string]string
+	AuditOpts      AuditOptions
+	SignerPriv     ed25519.PrivateKey
+	WitnessPrivs   []ed25519.PrivateKey
+	WitnessKeys    []AttestationKeyFile // optional full witness set (may exceed WitnessPrivs for t-of-n)
+	Origin         string
+	FByzantine     int
+	PriorLeaves    [][]byte // optional prior transparency log entries before appending this bundle
+	ExtraSubjects  []string // relative paths within RepoPath to bind in in-toto subjects
+	TcbPctOverride *float64
+	Metadata       map[string]string
 }
 
 func sha256FileHex(absPath string) (string, error) {
@@ -742,12 +742,13 @@ func BuildAttestationBundle(ctx context.Context, opts AttestOptions) (*Attestati
 }
 
 // VerifyAttestationBundle executes the fail-closed 6-lock proof-carrying admission gate:
-//   Lock 1: Live on-disk SHA-256 verification of every in-toto v1 subject.
-//   Lock 2: DSSE v1 PAE Ed25519 signature verification against trusted signer keys.
-//   Lock 3: RFC 6962 0x00/0x01 Merkle inclusion proof verification.
-//   Lock 4: t-of-n (n >= 3f + 1, t >= n - f) distinct-witness BFT quorum & anti-rollback.
-//   Lock 5: Formal Verification Policy (Palomar kernels, K6/K7/K8, axioms, TCB %).
-//   Lock 6: Zero host-path leaks & clean attestation hygiene.
+//
+//	Lock 1: Live on-disk SHA-256 verification of every in-toto v1 subject.
+//	Lock 2: DSSE v1 PAE Ed25519 signature verification against trusted signer keys.
+//	Lock 3: RFC 6962 0x00/0x01 Merkle inclusion proof verification.
+//	Lock 4: t-of-n (n >= 3f + 1, t >= n - f) distinct-witness BFT quorum & anti-rollback.
+//	Lock 5: Formal Verification Policy (Palomar kernels, K6/K7/K8, axioms, TCB %).
+//	Lock 6: Zero host-path leaks & clean attestation hygiene.
 func VerifyAttestationBundle(
 	bundle *AttestationBundle,
 	trustRoot *WitnessTrustRoot,
