@@ -20,7 +20,7 @@ func usage() string {
 Usage:
   palomar-verify verify [--repo <dir>] [flags]
   palomar-verify audit <repo-path> [flags]
-  palomar-verify slice-export --in <export.ndjson> --target <Decl>[,<Decl>...] --out <cone.ndjson> [flags]
+  palomar-verify slice-export --in <export.ndjson> --target <Decl>[,<Decl>...] --out <cone.ndjson> [--streaming] [--comparator <comparator.json>] [--max-expr-budget <int>] [flags]
   palomar-verify replay-export --solution-export <file.ndjson> [--challenge-export <file.ndjson>] [flags]
   palomar-verify spec-audit --challenge <Challenge.lean> [--comparator <comparator.json>] [--lakefile <lakefile.toml>] [flags]
   palomar-verify keygen --out <key.json> [--pub-out <pub.json>] [--name <label>] [--pretty]
@@ -1003,6 +1003,17 @@ func runSliceExportCLI(args []string) int {
 		case arg == "--pretty":
 			pretty = true
 		case arg == "--json":
+		case arg == "--streaming":
+			opts.Streaming = true
+		case arg == "--comparator":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "error: missing value for --comparator")
+				return 2
+			}
+			i++
+			opts.ComparatorPath = args[i]
+		case strings.HasPrefix(arg, "--comparator="):
+			opts.ComparatorPath = strings.TrimPrefix(arg, "--comparator=")
 		case arg == "--in":
 			if i+1 >= len(args) {
 				fmt.Fprintln(os.Stderr, "error: missing value for --in")

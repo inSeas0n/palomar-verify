@@ -18,13 +18,16 @@ import (
 	"time"
 )
 
-// NDJSONSliceOptions configures streaming 2-pass reverse-topological cone slicing
-// over a Lean 4 `lean4export` NDJSON (format v3.1.0) export file.
+// NDJSONSliceOptions configures dependency-cone slicing over a Lean 4
+// `lean4export` NDJSON (format v3.1.0) export file.
 type NDJSONSliceOptions struct {
-	InputPath     string
-	OutputPath    string
-	Targets       []string
-	MaxExprBudget int // 0 = unlimited; non-zero fails closed if sliced expr count exceeds budget
+	InputPath      string
+	OutputPath     string
+	Targets        []string
+	ComparatorPath string // optional comparator.json whose theorem_names/theorems are added to Targets
+	MaxExprBudget  int    // 0 = unlimited; non-zero fails closed if sliced expr count exceeds budget
+	Streaming      bool   // force 3-pass reverse-scan rank1 streaming engine (auto-enabled for regular files >= 16 MiB)
+	ForceInMemory  bool   // force in-memory reference slicer (used for differential parity tests)
 }
 
 // NDJSONSliceReport summarizes the deterministic result of SliceNDJSONExport.
@@ -32,6 +35,9 @@ type NDJSONSliceReport struct {
 	OK                bool     `json:"ok"`
 	Verdict           string   `json:"verdict"` // PASS | FAIL
 	Version           string   `json:"version"`
+	StreamingMode     bool     `json:"streaming_mode,omitempty"`
+	PassesExecuted    int      `json:"passes_executed,omitempty"`
+	PeakRSSBytes      uint64   `json:"peak_rss_bytes,omitempty"`
 	InputBytes        int64    `json:"input_bytes"`
 	OutputBytes       int64    `json:"output_bytes"`
 	InputLines        int      `json:"input_lines"`
@@ -388,17 +394,44 @@ func ensureSliceLen[T any](s []T, idx int) []T {
 	return grown
 }
 
-// SliceNDJSONExport executes a bounded-RAM 2-pass streaming dependency-cone slice
-// of a lean4export v3.1.0 NDJSON file for opts.Targets, emitting a self-contained,
-// topologically ordered, densely re-indexed NDJSON file obeying PG2-3.
+// SliceNDJSONExport executes dependency-cone slicing of a lean4export v3.1.0
+// NDJSON file for opts.Targets, emitting a self-contained, topologically ordered,
+// densely re-indexed NDJSON file obeying PG2-3. Automatically dispatches to the
+// bounded-RAM 3-pass reverse-scan rank1 streaming engine when opts.Streaming is
+// set or when opts.InputPath is a seekable regular file >= 16 MiB.
 func SliceNDJSONExport(opts NDJSONSliceOptions) NDJSONSliceReport {
+	if opts.Streaming {
+		return SliceNDJSONExportStreaming(opts)
+	}
+	if !opts.ForceInMemory && strings.TrimSpace(opts.InputPath) != "" {
+		if st, err := os.Stat(opts.InputPath); err == nil && st.Mode().IsRegular() && st.Size() >= StreamAutoThresholdBytes {
+			return SliceNDJSONExportStreaming(opts)
+		}
+	}
+	targets := append([]string(nil), opts.Targets...)
+	if strings.TrimSpace(opts.ComparatorPath) != "" {
+		compTargets, cErr := loadComparatorTargets(opts.ComparatorPath)
+		if cErr != nil {
+			return NDJSONSliceReport{
+				OK:                false,
+				Verdict:           "FAIL",
+				Version:           Version,
+				MaxExprBudget:     opts.MaxExprBudget,
+				WithinArenaBudget: true,
+				TargetsRequested:  DedupStrings(targets),
+				TargetsResolved:   []string{},
+				Violations:        []string{fmt.Sprintf("load comparator targets %s: %v", opts.ComparatorPath, cErr)},
+			}
+		}
+		targets = append(targets, compTargets...)
+	}
 	rep := NDJSONSliceReport{
 		OK:                false,
 		Verdict:           "FAIL",
 		Version:           Version,
 		MaxExprBudget:     opts.MaxExprBudget,
 		WithinArenaBudget: true,
-		TargetsRequested:  DedupStrings(opts.Targets),
+		TargetsRequested:  DedupStrings(targets),
 		TargetsResolved:   []string{},
 		Violations:        []string{},
 	}

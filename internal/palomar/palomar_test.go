@@ -496,9 +496,9 @@ func TestHardNegativeEscapes9of9AndSelfTest(t *testing.T) {
 			Z3Mode:         Z3ModeAuto,
 			StripHostPaths: true,
 		})
-		if !st.OK || !st.PositivePassed || st.EscapesCaught != 12 || st.EscapesTotal != 12 {
+		if !st.OK || !st.PositivePassed || st.EscapesCaught != 16 || st.EscapesTotal != 16 {
 			raw, _ := json.MarshalIndent(st, "", "  ")
-			t.Fatalf("self-test expected PASS 12/12 + MiniMerkle, got:\n%s", string(raw))
+			t.Fatalf("self-test expected PASS 16/16 + MiniMerkle, got:\n%s", string(raw))
 		}
 		for _, c := range st.Escapes {
 			if !c.Passed || !c.ZeroWrites {

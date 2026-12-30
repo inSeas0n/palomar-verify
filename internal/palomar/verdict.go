@@ -146,6 +146,10 @@ func ClassifyKernelExecution(exitCode int, exitErr error, stderr string, exportB
 		}
 	}
 
+	if strings.Contains(low, "sorryax") || strings.Contains(low, "unpermitted axiom") {
+		return KernelVerdictReject
+	}
+
 	if exitCode == 2 {
 		for _, tok := range []string{
 			"declined:",

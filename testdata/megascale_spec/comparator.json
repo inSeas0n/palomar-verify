@@ -1,0 +1,43 @@
+{
+  "schema_version": "palomar.comparator.v1",
+  "project": "MegascaleVerify",
+  "lean_toolchain": "leanprover/lean4:v4.37.0",
+  "lake_dir": ".",
+  "challenge_file": "Challenge.lean",
+  "solution_module": "MegascaleVerify",
+  "comparator_hash": "3a968488f5cd594d8f75d4d8e40c337004cf49d1dd15e7bdc4cb968617b42b64",
+  "theorems": [
+    "challenge_quorum_sealed_iff_all_passed",
+    "challenge_mit_decline_never_pass_or_reject",
+    "challenge_rank1_strict_mono",
+    "challenge_rank1_injective_on_kept",
+    "challenge_reverse_pass_preserves_topological_cone",
+    "challenge_arena_budget_gate_sound",
+    "challenge_mathlib_conjunct_isolated_while_file_quarantined",
+    "challenge_acyclic_discharge_prevents_self_cycle",
+    "challenge_trap_blocks_spec_seal_and_bm6",
+    "challenge_non_vacuity_witness"
+  ],
+  "file_sha256": {
+    "Challenge.lean": "fd008d05ba9062c9ef693dacb17b63ce7e51560d1a678967a9c3e82eb2dc23be",
+    "EmitGoldenVectors.lean": "cb77e2ea7713a36bc6b977291d3c2fad07531e7319aed455936290c8232f1283",
+    "MegascaleVerify.lean": "334cb5442986c40952d53e8cbbe186cdcfece16a405ff83ccd192f0a6c6b0924",
+    "MegascaleVerify/Proofs/MegascaleProofs.lean": "cd473031b94d855fde70758001569ce3b179eedee676d17ec97015a48070d6f3",
+    "MegascaleVerify/Spec/MegascaleSpec.lean": "7de7105179c521313189f061bf52bb19532b6d1bab647d8fee0756fc48a3687e",
+    "VerifyAxioms.lean": "0c43e6df738ddcf8c93a4072ff1558704f557231f6caa292953cc71f11c12fe1",
+    "artifacts/golden_vectors.json": "bb0ab288d1de831675008abab807db9928d57469e8d66a8f1afb0d4261f0fddc",
+    "formalization.yaml": "4110eae59ef91e7c730132b5a90be0b85f5a0bd4516be9f5f55bf3699a59c33b",
+    "lake-manifest.json": "bba5bf67ce7cd51f8bf4450509066fff4c8f9815518eaf96e2ba2b0956e252d2",
+    "lakefile.toml": "7b42e61b0ce181c97ddca8bd45b9d2a04ba38ac8023ba636e3c8ac368da453a0",
+    "lean-toolchain": "32041a819f6cae66777e74d0192fe085aca70cf6933c88130ce8a5a15166341e"
+  },
+  "paranoid_kernel_receipt": {
+    "kernels_passed": [
+      "con-leche",
+      "con-ron",
+      "lean-kernel-challenge",
+      "leanchecker-paranoid",
+      "nanoda_bin"
+    ]
+  }
+}

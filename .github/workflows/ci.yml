@@ -46,7 +46,7 @@ jobs:
           "${RUNNER_TEMP}/palomar-verify" version --pretty
 
   lean-dogfood:
-    name: Lean 4.37.0 Self-Test (9/9 Escapes) & MiniMerkle Verify
+    name: Lean 4.37.0 Self-Test (16/16 Escapes) & MiniMerkle Verify
     runs-on: ubuntu-latest
     env:
       CGO_ENABLED: "0"

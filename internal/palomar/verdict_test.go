@@ -32,9 +32,12 @@ func TestClassifyKernelExecutionMITRealDeclines(t *testing.T) {
 		t.Fatalf("expected NO_VERDICT_OOM, got %s", got)
 	}
 
-	// 6. Genuine mathematical type mismatch remains fail-closed REJECT
+	// 6. Genuine mathematical type mismatch & sorryAx decline remain fail-closed REJECT
 	if got := ClassifyKernelExecution(1, errors.New("exit status 1"), "kernel type mismatch in Results.main", 1024, 0); got != KernelVerdictReject {
 		t.Fatalf("expected REJECT on genuine type mismatch, got %s", got)
+	}
+	if got := ClassifyKernelExecution(2, conRonErr, "con-ron: declined: use of the sorryAx axiom in value of Foo", 1024, 0); got != KernelVerdictReject {
+		t.Fatalf("expected REJECT on con-ron sorryAx decline, got %s", got)
 	}
 }
 

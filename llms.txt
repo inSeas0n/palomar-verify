@@ -1,17 +1,17 @@
-# palomar-verify v1.2.1 — Zero-Dep Go 8-Kernel Lean 4 Auditor & Proof-Carrying Attestation Engine
-> Standalone Go 1.24 CLI (`github.com/inSeas0n/palomar-verify`, 0 external deps, `CGO_ENABLED=0`) and GitHub Action (`action.yml`) auditing Lean 4 repos across Palomar K1..K5, K6 `#trusted_closure`, K7 `QED_LEAF` (isolated multi-root `main`), K8 `Refuto` (`BigNat >= 2^64`, Z3 `QF_LIA`), and issuing/verifying `in-toto v1` DSSE Ed25519 + RFC 6962 `0x00`/`0x01` + `3f+1` BFT witness attestations.
-> Author: Jordan D. Endres (Independent Researcher, ORCID 0009-0007-1081-324X, https://jordanendres.com). AI assistance: Gemini 4 Neon xHigh. Independent research; not affiliated with Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.
+# palomar-verify v1.3.0 — Zero-Dep Go 8-Kernel Lean 4 Auditor & Megascale NDJSON Slicer
+> Standalone Go 1.24 CLI (`github.com/inSeas0n/palomar-verify`, 0 external deps, `CGO_ENABLED=0`) and GitHub Action (`action.yml`) for Palomar K1..K8 Lean 4 auditing, 5-state `KernelVerdict` + `MIMALLOC_GENERIC_COLLECT`, bounded-RAM 3-pass reverse-scan `rank1` NDJSON v3.1.0 cone slicing, `SpecConeAudit v2`, and `in-toto v1` DSSE/RFC 6962/BFT attestations.
+> Author: Jordan D. Endres (ORCID 0009-0007-1081-324X, https://jordanendres.com). AI assistance: Gemini 4 Neon xHigh. Independent research; not affiliated with Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.
 
-## Commands & Kernels
-- `verify [--repo <dir>] [--kernels all|1-5|6-8] [--require-palomar-contract] [--z3 auto|off|require] [--pretty] [--strip-host-paths] [--out <file>]`
-- `audit <repo> [--mode=full8|full7|lean-k167] [--z3=auto|off|require]`
-- `keygen --out <key.json> [--pub-out <pub.json>] [--name <label>]`
-- `attest --repo <dir> --signer-key <k> --witness-keys <w1,w2,...> [--f-byzantine <f>] --out <bundle.json> --trust-root-out <root.json>`
-- `verify-attestation --bundle <b.json> --trust-root <r.json> [--policy <p.json>] [--repo <dir>]`: 6-lock fail-closed OS/CI admission (`ADMIT`/`DENY`).
-- `self-test [--pretty]`: `MiniMerkle` (8/8 PASS) + `12/12` live K6/K7/K8/`BigNat`/dual-`main`/attestation escapes.
+## Commands
+- `verify` / `audit`: Palomar K1..K8 audit (`--kernels`, `--require-palomar-contract`, `--z3`, `--mimalloc-collect`, `--strip-host-paths`)
+- `slice-export --in <f> --target <D> --out <o> [--streaming] [--comparator <c>] [--max-expr-budget <n>]`: 3-pass `rank1` slicer (~70 MiB RSS on 1.08 GB MIT export)
+- `replay-export --solution-export <s> [--challenge-export <c>] [--mimalloc-collect <n>]`: 4/6-kernel replay with 5-state quorum
+- `spec-audit --challenge <Ch.lean> [--comparator <c>] [--lakefile <l>]`: deterministic `SpecConeAudit v2`
+- `keygen` / `attest` / `verify-attestation`: 6-lock `in-toto v1` DSSE Ed25519 + RFC 6962 + `3f+1` BFT admission
+- `self-test [--pretty] [--strip-host-paths]`: `MiniMerkle` (8/8) + `16/16` live escapes
 
-## Key Files
-- `cmd/palomar-verify/main.go`: CLI (`verify`, `audit`, `keygen`, `attest`, `verify-attestation`, `self-test`, `version`)
-- `internal/palomar/`: Zero-dep engine (`audit.go`, `attest.go`, `kernel67.go`, `kernel8_refuto.go`, `kernels_1_5.go`, `selftest.go`, `contract.go`, `lexer.go`, `toolchain.go`, `fingerprint.go`)
-- `testdata/attest_spec/ProofCarryingAttest.lean`: Self-hosted Pure-`Init` Lean 4.37.0 soundness proof (PAE, RFC 6962, `3f+1` BFT, 6-lock admission)
-- `testdata/third_party_fixture/`, `testdata/escapes_k6_k7_k8/`: `MiniMerkle` + `12/12` live escapes
+## Key Paths
+- `cmd/palomar-verify/main.go`, `internal/palomar/` (`ndjson_fastscan.go`, `ndjson_slicer_stream.go`, `verdict.go`, `speccone.go`, `audit.go`, `attest.go`, `selftest.go`)
+- `testdata/megascale_spec/`: Pure-`Init` Lean 4.37.0 `MegascaleVerify` (`<= {propext}`, `C3/A`, `EmitGoldenVectors.lean`, `8/8` `neg/*.lean`)
+- `testdata/attest_spec/`: Pure-`Init` Lean 4.37.0 `ProofCarryingAttest`
+- `artifacts/megascale_benchmark_v1_3.json`, `docs/RFC_megascale_con_ron_speccone.md`

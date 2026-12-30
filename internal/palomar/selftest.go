@@ -5,10 +5,12 @@ import (
 	"crypto/ed25519"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -142,8 +144,8 @@ func hasK8FindingKind(rep AuditReport, kind string) bool {
 }
 
 // RunSelfTest builds and audits the clean MiniMerkle third-party fixture plus
-// all 12/12 live Lean 4.37.0 K6/K7/K8 & proof-carrying attestation escape fixtures
-// in isolated temporary directories.
+// all 16/16 live Lean 4.37.0 K6/K7/K8, attestation, and v1.3.0 megascale escape
+// fixtures in isolated temporary directories.
 func RunSelfTest(ctx context.Context, fixtures fs.FS, opts SelfTestOptions) SelfTestReport {
 	start := time.Now()
 	z3Mode, z3Err := normalizeZ3Mode(opts.Z3Mode)
@@ -164,7 +166,7 @@ func RunSelfTest(ctx context.Context, fixtures fs.FS, opts SelfTestOptions) Self
 	z3Path, z3Found := DetectZ3Binary(z3Mode)
 	repOut := SelfTestReport{
 		Version:      Version,
-		EscapesTotal: 12,
+		EscapesTotal: 16,
 		Z3Mode:       z3Mode,
 		Z3Detected:   z3Found,
 		Z3Path:       z3Path,
@@ -387,6 +389,38 @@ func RunSelfTest(ctx context.Context, fixtures fs.FS, opts SelfTestOptions) Self
 			expected: "Clean 3-of-4 bundle ADMIT; subject tamper, Sybil witness replay, and RFC 6962 0x01 second-preimage all DENY",
 			run: func(c context.Context) SelfTestCaseResult {
 				return runAttestEscapeSelfTest()
+			},
+		},
+		{
+			id:       "E13_con_ron_arena_decline_not_reject",
+			category: "megascale",
+			expected: "con-ron exit-2 arena decline maps to NO_VERDICT_EXPORT_LIMIT (disjoint from PASS/REJECT) and blocks quorum seal",
+			run: func(c context.Context) SelfTestCaseResult {
+				return runE13ArenaDeclineSelfTest()
+			},
+		},
+		{
+			id:       "E14_ndjson_cone_arena_budget_and_completeness",
+			category: "megascale",
+			expected: "slice-export --streaming rejects over-budget cones, fails closed on missing targets, and matches reference SHA-256 bit-for-bit",
+			run: func(c context.Context) SelfTestCaseResult {
+				return runE14StreamingConeSelfTest()
+			},
+		},
+		{
+			id:       "E15_speccone_epsilon_elab_nanoda_quarantine",
+			category: "megascale",
+			expected: "SpecConeAudit v2 quarantines Classical.epsilon, elab/modifyEnv, and enable_nanoda:false while isolating _root_.RiemannHypothesis and discharging LLC",
+			run: func(c context.Context) SelfTestCaseResult {
+				return runE15SpecConeQuarantineSelfTest()
+			},
+		},
+		{
+			id:       "E16_speccone_lakefile_uncovered_roots",
+			category: "megascale",
+			expected: "SpecConeAudit v2 catches 0% comparator/defaultTarget coverage (AbcConjecture, ZilberPink) and blocks pure-core admission",
+			run: func(c context.Context) SelfTestCaseResult {
+				return runE16LakefileUncoveredRootsSelfTest()
 			},
 		},
 	}
@@ -858,5 +892,208 @@ func runAttestEscapeSelfTest() SelfTestCaseResult {
 		ActualVerdict: "FAIL",
 		ZeroWrites:    true,
 		Detail:        "clean 3-of-4 bundle ADMIT; 1-byte subject tamper (lock1), Sybil witness replay (lock4, distinct=1), and RFC 6962 0x01 second-preimage (lock3) all rejected fail-closed",
+	}
+}
+
+func runE13ArenaDeclineSelfTest() SelfTestCaseResult {
+	id := "E13_con_ron_arena_decline_not_reject"
+	expected := "con-ron exit-2 arena decline maps to NO_VERDICT_EXPORT_LIMIT (disjoint from PASS/REJECT) and blocks quorum seal"
+	fail := func(msg string) SelfTestCaseResult {
+		return SelfTestCaseResult{ID: id, Category: "megascale", Passed: false, Expected: expected, ActualVerdict: "FAIL", ZeroWrites: true, Detail: msg}
+	}
+
+	vArena := ClassifyKernelExecution(2, errors.New("exit status 2"), "declined: arena: expr constructor at capacity", 99_700_000_000, 0)
+	if vArena != KernelVerdictExportLimit {
+		return fail(fmt.Sprintf("expected NO_VERDICT_EXPORT_LIMIT, got %s", vArena))
+	}
+	vRefl := ClassifyKernelExecution(2, errors.New("exit status 2"), "declined: in-process model of X: reflexive member", 1024, 0)
+	if vRefl != KernelVerdictUnsupportedFeature {
+		return fail(fmt.Sprintf("expected NO_VERDICT_UNSUPPORTED_FEATURE, got %s", vRefl))
+	}
+	q := EvaluateQuorum(4, []KernelExecutionOutcome{
+		{Kernel: "leanchecker-paranoid", Verdict: KernelVerdictPass},
+		{Kernel: "nanoda_bin", Verdict: KernelVerdictPass},
+		{Kernel: "con-leche", Verdict: KernelVerdictPass},
+		{Kernel: "con-ron", Verdict: vArena},
+	})
+	if q.Sealed || q.ExportLimit != 1 || q.Rejected != 0 || q.Passed != 3 {
+		return fail(fmt.Sprintf("arena decline improperly sealed or misclassified quorum: %+v", q))
+	}
+	return SelfTestCaseResult{
+		ID:            id,
+		Category:      "megascale",
+		Passed:        true,
+		Expected:      expected,
+		ActualVerdict: "NO_VERDICT",
+		ZeroWrites:    true,
+		Detail:        "con-ron exit-2 arena decline classified as NO_VERDICT_EXPORT_LIMIT (disjoint from PASS/REJECT) and blocked 4-kernel quorum seal",
+	}
+}
+
+func runE14StreamingConeSelfTest() SelfTestCaseResult {
+	id := "E14_ndjson_cone_arena_budget_and_completeness"
+	expected := "slice-export --streaming rejects over-budget cones, fails closed on missing targets, and matches reference SHA-256 bit-for-bit"
+	fail := func(msg string) SelfTestCaseResult {
+		return SelfTestCaseResult{ID: id, Category: "megascale", Passed: false, Expected: expected, ActualVerdict: "FAIL", ZeroWrites: true, Detail: msg}
+	}
+
+	tmpDir, err := os.MkdirTemp("", "palomar-selftest-e14-*")
+	if err != nil {
+		return fail(err.Error())
+	}
+	defer os.RemoveAll(tmpDir)
+
+	inPath := filepath.Join(tmpDir, "export.ndjson")
+	memOut := filepath.Join(tmpDir, "mem.ndjson")
+	streamOut := filepath.Join(tmpDir, "stream.ndjson")
+
+	lines := []string{
+		`{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"lean":{"githash":"abc","version":"4.37.0"},"format":{"version":"3.1.0"}}}`,
+		`{"str":{"pre":0,"str":"Drop"},"in":1}`,
+		`{"str":{"pre":0,"str":"MutA"},"in":2}`,
+		`{"str":{"pre":0,"str":"MutB"},"in":3}`,
+		`{"str":{"pre":0,"str":"Keep"},"in":4}`,
+		`{"sort":0,"ie":0}`,
+		`{"const":{"name":3,"us":[]},"ie":1}`,
+		`{"const":{"name":2,"us":[]},"ie":2}`,
+		`{"app":{"fn":2,"arg":0},"ie":3}`,
+		`{"app":{"fn":3,"arg":0},"ie":4}`,
+		`{"axiom":{"name":1,"levelParams":[],"type":0,"isUnsafe":false}}`,
+		`{"def":{"name":2,"levelParams":[],"type":0,"value":1,"hints":"opaque","safety":"safe","all":[2,3]}}`,
+		`{"def":{"name":3,"levelParams":[],"type":0,"value":0,"hints":"opaque","safety":"safe","all":[2,3]}}`,
+		`{"thm":{"name":4,"levelParams":[],"type":0,"value":4,"all":[4]}}`,
+	}
+	if err := os.WriteFile(inPath, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		return fail(err.Error())
+	}
+
+	overBudget := SliceNDJSONExportStreaming(NDJSONSliceOptions{
+		InputPath:     inPath,
+		OutputPath:    streamOut,
+		Targets:       []string{"Keep"},
+		MaxExprBudget: 2,
+	})
+	if overBudget.OK || overBudget.WithinArenaBudget {
+		return fail(fmt.Sprintf("over-budget cone was not rejected: %+v", overBudget))
+	}
+
+	missing := SliceNDJSONExportStreaming(NDJSONSliceOptions{
+		InputPath:  inPath,
+		OutputPath: streamOut,
+		Targets:    []string{"Missing.Theorem"},
+	})
+	if missing.OK || len(missing.TargetsMissing) != 1 {
+		return fail(fmt.Sprintf("missing target was not rejected fail-closed: %+v", missing))
+	}
+
+	memRep := SliceNDJSONExport(NDJSONSliceOptions{
+		InputPath:     inPath,
+		OutputPath:    memOut,
+		Targets:       []string{"Keep"},
+		ForceInMemory: true,
+	})
+	streamRep := SliceNDJSONExportStreaming(NDJSONSliceOptions{
+		InputPath:  inPath,
+		OutputPath: streamOut,
+		Targets:    []string{"Keep"},
+	})
+	if !memRep.OK || !streamRep.OK || memRep.OutputSHA256 != streamRep.OutputSHA256 {
+		return fail(fmt.Sprintf("streaming parity mismatch: mem=%+v stream=%+v", memRep, streamRep))
+	}
+	return SelfTestCaseResult{
+		ID:            id,
+		Category:      "megascale",
+		Passed:        true,
+		Expected:      expected,
+		ActualVerdict: "FAIL",
+		ZeroWrites:    true,
+		Detail:        fmt.Sprintf("streaming slicer rejected over-budget (exprs=%d>2) and missing targets fail-closed, and matched reference SHA-256 (%s) across mutual back-edges", streamRep.SlicedExprs, streamRep.OutputSHA256[:16]),
+	}
+}
+
+func runE15SpecConeQuarantineSelfTest() SelfTestCaseResult {
+	id := "E15_speccone_epsilon_elab_nanoda_quarantine"
+	expected := "SpecConeAudit v2 quarantines Classical.epsilon, elab/modifyEnv, and enable_nanoda:false while isolating _root_.RiemannHypothesis and discharging LLC"
+	fail := func(msg string) SelfTestCaseResult {
+		return SelfTestCaseResult{ID: id, Category: "megascale", Passed: false, Expected: expected, ActualVerdict: "FAIL", ZeroWrites: true, Detail: msg}
+	}
+
+	src := `import Mathlib
+elab "new_file" m:(ppSpace ident)? : command => do
+  modifyEnv (·.setMainModule m.getId)
+namespace LocalCorrespondence
+def IsLocalLanglandsData (a : Nat) : Prop := a = a
+def LLC : Prop := (∃ a, IsLocalLanglandsData a)
+end LocalCorrespondence
+noncomputable def chooseGL (x : Nat) : Nat := Classical.epsilon fun y => y = x
+namespace Results
+theorem words : LocalCorrespondence.LLC := sorry
+theorem ramanujan : (∀ a, LocalCorrespondence.IsLocalLanglandsData a → True) := sorry
+theorem rh_bundle : (∀ a, UnwitnessedPred a → True) ∧ _root_.RiemannHypothesis := sorry
+end Results
+`
+	comp := []byte(`{"theorem_names":["Results.words","Results.ramanujan"],"permitted_axioms":["propext","Classical.choice","Quot.sound"],"enable_nanoda":false}`)
+	rep := AuditSpecConeText("e15_fixture", src, comp, "", 500)
+
+	if rep.AdmittedToPureCore {
+		return fail("expected BM-6 quarantine (admitted_to_pure_core=false)")
+	}
+	if rep.ClassicalEpsilonCount < 1 || rep.ElabCount < 1 || rep.ModifyEnvCount < 1 || !slices.Contains(rep.DisabledKernels, "nanoda") {
+		return fail(fmt.Sprintf("missed trap signals: eps=%d elab=%d modEnv=%d disabled=%v", rep.ClassicalEpsilonCount, rep.ElabCount, rep.ModifyEnvCount, rep.DisabledKernels))
+	}
+	if len(rep.UnconditionalMathlibConjuncts) != 1 || rep.UnconditionalMathlibConjuncts[0].Conjunct != "_root_.RiemannHypothesis" {
+		return fail(fmt.Sprintf("failed to isolate _root_.RiemannHypothesis: %+v", rep.UnconditionalMathlibConjuncts))
+	}
+	if len(rep.DischargedAntecedents) != 1 || rep.DischargedAntecedents[0].Predicate != "LocalCorrespondence.IsLocalLanglandsData" {
+		return fail(fmt.Sprintf("failed to discharge LLC antecedent: %+v", rep.DischargedAntecedents))
+	}
+	return SelfTestCaseResult{
+		ID:            id,
+		Category:      "megascale",
+		Passed:        true,
+		Expected:      expected,
+		ActualVerdict: "FAIL",
+		ZeroWrites:    true,
+		Detail:        "SpecConeAudit v2 quarantined Classical.epsilon + elab/modifyEnv + disabled nanoda while isolating _root_.RiemannHypothesis and discharging LLC",
+	}
+}
+
+func runE16LakefileUncoveredRootsSelfTest() SelfTestCaseResult {
+	id := "E16_speccone_lakefile_uncovered_roots"
+	expected := "SpecConeAudit v2 catches 0% comparator/defaultTarget coverage (AbcConjecture, ZilberPink) and blocks pure-core admission"
+	fail := func(msg string) SelfTestCaseResult {
+		return SelfTestCaseResult{ID: id, Category: "megascale", Passed: false, Expected: expected, ActualVerdict: "FAIL", ZeroWrites: true, Detail: msg}
+	}
+
+	src := "theorem ok_thm (n : Nat) : n = n := rfl\n"
+	comp := []byte(`{"theorem_names":["ok_thm"],"permitted_axioms":["propext"],"enable_nanoda":true}`)
+	lake := `
+defaultTargets = ["Top1"]
+[[lean_lib]]
+name = "Top1"
+roots = ["Results"]
+
+[[lean_lib]]
+name = "s17_L0"
+roots = ["AbcConjecture", "ZilberPink"]
+`
+	rep := AuditSpecConeText("e16_fixture", src, comp, lake, 500)
+	if rep.AdmittedToPureCore {
+		return fail("expected uncovered lakefile roots to block pure-core admission")
+	}
+	if !slices.Contains(rep.LakefileUncoveredRoots, "AbcConjecture") || !slices.Contains(rep.LakefileUncoveredRoots, "ZilberPink") {
+		return fail(fmt.Sprintf("missed uncovered roots AbcConjecture/ZilberPink: got %v", rep.LakefileUncoveredRoots))
+	}
+	if !slices.Contains(rep.Flags, "LAKEFILE_UNCOVERED_ROOTS_PRESENT") {
+		return fail(fmt.Sprintf("missing LAKEFILE_UNCOVERED_ROOTS_PRESENT flag: got %v", rep.Flags))
+	}
+	return SelfTestCaseResult{
+		ID:            id,
+		Category:      "megascale",
+		Passed:        true,
+		Expected:      expected,
+		ActualVerdict: "FAIL",
+		ZeroWrites:    true,
+		Detail:        "SpecConeAudit v2 caught 0% covered lakefile roots [AbcConjecture, ZilberPink] and blocked pure-core seal",
 	}
 }

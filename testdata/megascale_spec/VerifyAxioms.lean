@@ -1,0 +1,12 @@
+import Challenge
+
+#print axioms challenge_quorum_sealed_iff_all_passed
+#print axioms challenge_mit_decline_never_pass_or_reject
+#print axioms challenge_rank1_strict_mono
+#print axioms challenge_rank1_injective_on_kept
+#print axioms challenge_reverse_pass_preserves_topological_cone
+#print axioms challenge_arena_budget_gate_sound
+#print axioms challenge_mathlib_conjunct_isolated_while_file_quarantined
+#print axioms challenge_acyclic_discharge_prevents_self_cycle
+#print axioms challenge_trap_blocks_spec_seal_and_bm6
+#print axioms challenge_non_vacuity_witness

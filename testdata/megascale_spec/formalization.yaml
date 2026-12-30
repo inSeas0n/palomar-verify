@@ -1,0 +1,40 @@
+schema_version: "1.0"
+title: "MegascaleVerify: Self-Hosted Pure-Init Lean 4.37.0 Soundness Proof for palomar-verify v1.3.0"
+lean_toolchain: "leanprover/lean4:v4.37.0"
+status:
+  main_results:
+    - declaration: challenge_quorum_sealed_iff_all_passed
+      file: Challenge.lean
+    - declaration: challenge_mit_decline_never_pass_or_reject
+      file: Challenge.lean
+    - declaration: challenge_rank1_strict_mono
+      file: Challenge.lean
+    - declaration: challenge_rank1_injective_on_kept
+      file: Challenge.lean
+    - declaration: challenge_reverse_pass_preserves_topological_cone
+      file: Challenge.lean
+    - declaration: challenge_arena_budget_gate_sound
+      file: Challenge.lean
+    - declaration: challenge_mathlib_conjunct_isolated_while_file_quarantined
+      file: Challenge.lean
+    - declaration: challenge_acyclic_discharge_prevents_self_cycle
+      file: Challenge.lean
+    - declaration: challenge_trap_blocks_spec_seal_and_bm6
+      file: Challenge.lean
+    - declaration: challenge_non_vacuity_witness
+      file: Challenge.lean
+alignment:
+  statements:
+    - name: KernelVerdict
+      file: MegascaleVerify/Spec/MegascaleSpec.lean
+    - name: quorumSealed
+      file: MegascaleVerify/Spec/MegascaleSpec.lean
+    - name: rank1
+      file: MegascaleVerify/Spec/MegascaleSpec.lean
+    - name: reverseSweep
+      file: MegascaleVerify/Spec/MegascaleSpec.lean
+    - name: SpecConeState
+      file: MegascaleVerify/Spec/MegascaleSpec.lean
+    - name: specSealed
+      file: MegascaleVerify/Spec/MegascaleSpec.lean
+related_formalizations: []

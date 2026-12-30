@@ -1,11 +1,11 @@
 {
-  "title": "palomar-verify: Standalone Zero-Dependency Go 8-Kernel Lean 4 Formal Verification Auditor, Proof-Carrying Attestation Engine, and GitHub Action",
+  "title": "palomar-verify: Standalone Zero-Dependency Go 8-Kernel Lean 4 Formal Verification Auditor, Megascale Streaming NDJSON Cone Slicer, Proof-Carrying Attestation Engine, and GitHub Action",
   "upload_type": "software",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "publication_date": "2026-12-30",
   "license": "MIT",
   "access_right": "open",
-  "description": "Standalone zero-dependency Go 1.24 8-kernel Lean 4 formal verification auditor, proof-carrying attestation engine (in-toto Statement v1, DSSE v1 PAE Ed25519, RFC 6962 0x00/0x01 Merkle transparency log, n >= 3f + 1 distinct-witness BFT checkpoints, 6-lock fail-closed admission verifier, and self-hosted Pure-Init Lean 4.37.0 ProofCarryingAttest.lean soundness proof), and reusable GitHub Action implementing Palomar K1..K5 multi-kernel replay, K6 #trusted_closure, K7 QED_LEAF with multi-root main isolation, K8 compiled-.olean Expr Refuto with arbitrary-precision BigNat >= 2^64 support and Z3 QF_LIA escalation, MiniMerkle 8/8 fixture, and 12/12 live escape fixtures. Directed by Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh. Independent research by Jordan D. Endres; not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.",
+  "description": "Standalone zero-dependency Go 1.24 8-kernel Lean 4 formal verification auditor, 100 GB-scale 3-pass reverse-scan succinct rank1 NDJSON v3.1.0 dependency-cone slicer (slice-export --streaming, benchmarked at ~70 MiB RSS on MIT's 1.08 GB / 19.0M-expr Results-challenge.ndjson export and 27.1 MiB RSS on a 5M-expr stress test), standalone multi-kernel replay engine (replay-export with 5-state KernelVerdict attribution and MIMALLOC_GENERIC_COLLECT), SpecConeAudit v2 (spec-audit), proof-carrying attestation engine (in-toto Statement v1, DSSE v1 PAE Ed25519, RFC 6962 0x00/0x01 Merkle transparency log, n >= 3f + 1 distinct-witness BFT checkpoints, 6-lock fail-closed admission verifier), and reusable GitHub Action. Self-certified by Pure-Init Lean 4.37.0 proofs (testdata/attest_spec and testdata/megascale_spec with EmitGoldenVectors.lean differential Go parity and 8/8 negative controls), MiniMerkle 8/8 fixture, and 16/16 live escape fixtures. Directed by Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh. Independent research by Jordan D. Endres; not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.",
   "creators": [
     {
       "name": "Endres, Jordan D.",
@@ -17,6 +17,9 @@
     "formal-verification",
     "palomar",
     "multi-kernel-verification",
+    "ndjson-cone-slicer",
+    "succinct-rank1",
+    "speccone-audit",
     "trusted-closure",
     "qed-leaf",
     "refuto",

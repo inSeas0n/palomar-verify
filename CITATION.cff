@@ -1,7 +1,7 @@
 cff-version: 1.2.0
-message: "If you use palomar-verify for Lean 4 multi-kernel verification, statement-closure auditing, QED_LEAF execution-boundary checks, Refuto spec-vacuity refutation, or proof-carrying in-toto/DSSE attestations, please cite this software."
-title: "palomar-verify: Standalone Zero-Dependency Go 8-Kernel Lean 4 Formal Verification Auditor, Proof-Carrying Attestation Engine, and GitHub Action"
-version: "1.2.1"
+message: "If you use palomar-verify for Lean 4 multi-kernel verification, 100 GB-scale NDJSON dependency-cone slicing, SpecConeAudit v2 specification auditing, QED_LEAF execution-boundary checks, Refuto spec-vacuity refutation, or proof-carrying in-toto/DSSE attestations, please cite this software."
+title: "palomar-verify: Standalone Zero-Dependency Go 8-Kernel Lean 4 Formal Verification Auditor, Megascale Streaming NDJSON Cone Slicer, Proof-Carrying Attestation Engine, and GitHub Action"
+version: "1.3.0"
 date-released: "2026-12-30"
 type: software
 authors:
@@ -16,12 +16,15 @@ url: "https://jordanendres.com"
 repository-code: "https://github.com/inSeas0n/palomar-verify"
 license: MIT
 abstract: >-
-  palomar-verify v1.2.1 is a standalone, zero-dependency Go 1.24 CLI and reusable GitHub Action that audits Lean 4 repositories across all 8 Palomar verification kernels (K1..K5 multi-kernel replay, K6 #trusted_closure, K7 QED_LEAF arXiv:2612.17783 with isolated multi-root main inspection, and K8 compiled-.olean Expr Refuto arXiv:2612.29792 with arbitrary-precision BigNat >= 2^64 support, theorem-linked Fin->Bool advisory classification, and optional Z3 QF_LIA escalation) and emits offline-verifiable proof-carrying supply-chain attestations combining in-toto Statement v1, DSSE v1 PAE Ed25519 signatures, RFC 6962 0x00/0x01 Merkle transparency proofs, and n >= 3f + 1 distinct-witness BFT checkpoints with 6-lock fail-closed OS/CI admission control and a self-hosted Pure-Init Lean 4.37.0 soundness proof (testdata/attest_spec/ProofCarryingAttest.lean). Ships with verify, audit, keygen, attest, verify-attestation, self-test (12/12 live escapes + MiniMerkle 8/8), and version commands. Directed by Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh. Independent research by Jordan D. Endres; not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.
+  palomar-verify v1.3.0 is a standalone, zero-dependency Go 1.24 CLI and reusable GitHub Action that audits Lean 4 repositories across all 8 Palomar verification kernels (K1..K5 multi-kernel replay with 5-state KernelVerdict attribution and MIMALLOC_GENERIC_COLLECT passthrough, K6 #trusted_closure, K7 QED_LEAF arXiv:2612.17783 with isolated multi-root main inspection, and K8 compiled-.olean Expr Refuto arXiv:2612.29792 with arbitrary-precision BigNat >= 2^64 support and Z3 QF_LIA escalation), adds a bounded-RAM 3-pass reverse-scan succinct rank1 NDJSON v3.1.0 dependency-cone slicer (slice-export --streaming, benchmarked at ~70 MiB peak RSS on MIT's 1.08 GB / 19.0M-expr Results-challenge.ndjson export and 27.1 MiB RSS on a 5M-expr stress test), adds standalone multi-kernel replay (replay-export) and SpecConeAudit v2 (spec-audit) with per-conjunct Mathlib-native isolation, acyclic antecedent discharge, and trap quarantine, and emits offline-verifiable in-toto v1 DSSE Ed25519 + RFC 6962 0x00/0x01 Merkle + 3f+1 distinct-witness BFT attestations. Self-certified by two Pure-Init Lean 4.37.0 soundness proofs (testdata/attest_spec/ProofCarryingAttest.lean and testdata/megascale_spec/MegascaleVerify.lean with EmitGoldenVectors.lean differential Go parity and 8/8 kernel-refuted negative controls) plus 16/16 live self-test escapes. Directed by Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh. Independent research by Jordan D. Endres; not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.
 keywords:
   - lean4
   - formal-verification
   - palomar
   - multi-kernel-verification
+  - ndjson-cone-slicer
+  - succinct-rank1
+  - speccone-audit
   - trusted-closure
   - qed-leaf
   - refuto

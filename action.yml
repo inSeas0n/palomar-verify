@@ -1,5 +1,5 @@
 name: "Palomar Verify (8-Kernel Lean 4 Auditor)"
-description: "Zero-dependency Go CLI verifying Lean 4 repositories across Palomar K1..K5, K6 (#trusted_closure), K7 (QED_LEAF), compiled-.olean Expr K8 (Refuto + optional Z3), and contract integrity."
+description: "Zero-dependency Go CLI verifying Lean 4 repositories across Palomar K1..K5, K6 (#trusted_closure), K7 (QED_LEAF), compiled-.olean Expr K8 (Refuto + optional Z3), SpecConeAudit v2, and contract integrity."
 author: "Jordan D. Endres"
 
 inputs:
@@ -25,6 +25,14 @@ inputs:
     default: "1.24"
   kernel-bin-dir:
     description: "Optional directory containing external kernel binaries (`leanexport`, `leanchecker-paranoid`, `nanoda_bin`, `con-leche`, `con-ron`)."
+    required: false
+    default: ""
+  mimalloc-collect:
+    description: "Optional integer value for MIMALLOC_GENERIC_COLLECT (e.g., `1000000`) passed through to external NDJSON verification kernels on large exports."
+    required: false
+    default: ""
+  spec-audit-challenge:
+    description: "Optional path to a Challenge.lean specification file to audit with `palomar-verify spec-audit` (SpecConeAudit v2) alongside the repository audit."
     required: false
     default: ""
   attest:
@@ -55,6 +63,9 @@ outputs:
   report-path:
     description: "Path to the sanitized JSON audit report."
     value: ${{ steps.run-audit.outputs.report-path }}
+  spec-audit-path:
+    description: "Path to the SpecConeAudit v2 JSON report when `spec-audit-challenge` is set."
+    value: ${{ steps.run-audit.outputs.spec-audit-path }}
   attestation-path:
     description: "Path to the signed proof-carrying attestation bundle JSON when `attest: true`."
     value: ${{ steps.run-audit.outputs.attestation-path }}
@@ -92,11 +103,14 @@ runs:
         INPUT_Z3: ${{ inputs.z3 }}
         INPUT_CHECK_CONTRACT: ${{ inputs.check-contract }}
         INPUT_KERNEL_BIN_DIR: ${{ inputs.kernel-bin-dir }}
+        INPUT_MIMALLOC_COLLECT: ${{ inputs.mimalloc-collect }}
+        INPUT_SPEC_AUDIT_CHALLENGE: ${{ inputs.spec-audit-challenge }}
         INPUT_ATTEST: ${{ inputs.attest }}
         INPUT_ATTESTATION_OUT: ${{ inputs.attestation-out }}
       run: |
         set -uo pipefail
         REPORT_PATH="${RUNNER_TEMP}/palomar-verify-report.json"
+        SPEC_AUDIT_PATH="${RUNNER_TEMP}/palomar-spec-audit.json"
         ATTEST_PATH="${INPUT_ATTESTATION_OUT:-${RUNNER_TEMP}/palomar-attestation.bundle.json}"
         ARGS=(audit "${INPUT_REPO_PATH}" "--mode=${INPUT_MODE}" "--z3=${INPUT_Z3}" --pretty --strip-host-paths)
         if [ "${INPUT_CHECK_CONTRACT}" = "true" ]; then
@@ -106,6 +120,9 @@ runs:
         fi
         if [ -n "${INPUT_KERNEL_BIN_DIR}" ]; then
           ARGS+=("--kernel-bin-dir=${INPUT_KERNEL_BIN_DIR}")
+        fi
+        if [ -n "${INPUT_MIMALLOC_COLLECT}" ]; then
+          ARGS+=("--mimalloc-collect=${INPUT_MIMALLOC_COLLECT}")
         fi
 
         set +e
@@ -118,6 +135,21 @@ runs:
         PROFILE_VAL=$(jq -r '.trust_profile.profile // "C0/M"' "${REPORT_PATH}" 2>/dev/null || echo "C0/M")
         K8_VAL=$(jq -r '.kernel8_refuto.status // "INCONCLUSIVE"' "${REPORT_PATH}" 2>/dev/null || echo "INCONCLUSIVE")
         P8_VAL=$(jq -r '.palomar_8kernel_passed // false' "${REPORT_PATH}" 2>/dev/null || echo "false")
+
+        OUT_SPEC_AUDIT=""
+        SPEC_GRADE=""
+        if [ -n "${INPUT_SPEC_AUDIT_CHALLENGE}" ]; then
+          SPEC_ARGS=(spec-audit --challenge "${INPUT_SPEC_AUDIT_CHALLENGE}" --pretty --out "${SPEC_AUDIT_PATH}")
+          if [ -f "${INPUT_REPO_PATH}/comparator.json" ]; then
+            SPEC_ARGS+=(--comparator "${INPUT_REPO_PATH}/comparator.json")
+          fi
+          if [ -f "${INPUT_REPO_PATH}/lakefile.toml" ]; then
+            SPEC_ARGS+=(--lakefile "${INPUT_REPO_PATH}/lakefile.toml")
+          fi
+          "${PALOMAR_VERIFY_BIN}" "${SPEC_ARGS[@]}" >/dev/null
+          OUT_SPEC_AUDIT="${SPEC_AUDIT_PATH}"
+          SPEC_GRADE=$(jq -r '.trust_grade // "UNKNOWN"' "${SPEC_AUDIT_PATH}" 2>/dev/null || echo "UNKNOWN")
+        fi
 
         OUT_ATTEST=""
         if [ "${INPUT_ATTEST}" = "true" ] && [ "${RC}" = "0" ]; then
@@ -143,6 +175,7 @@ runs:
           echo "kernel8_status=${K8_VAL}"
           echo "palomar8_passed=${P8_VAL}"
           echo "report-path=${REPORT_PATH}"
+          echo "spec-audit-path=${OUT_SPEC_AUDIT}"
           echo "attestation-path=${OUT_ATTEST}"
         } >> "${GITHUB_OUTPUT}"
 
@@ -153,6 +186,9 @@ runs:
           echo "- **Kernel #8 Refuto:** \`${K8_VAL}\`"
           echo "- **Palomar 8/8 Seal:** \`${P8_VAL}\`"
           echo "- **Trust Profile:** \`${PROFILE_VAL}\`"
+          if [ -n "${SPEC_GRADE}" ]; then
+            echo "- **SpecConeAudit v2 Grade:** \`${SPEC_GRADE}\`"
+          fi
         } >> "${GITHUB_STEP_SUMMARY}"
 
         cat "${REPORT_PATH}"
