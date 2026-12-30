@@ -1,7 +1,7 @@
 cff-version: 1.2.0
-message: "If you use palomar-verify for Lean 4 multi-kernel verification, statement-closure auditing, QED_LEAF execution-boundary checks, or Refuto spec-vacuity refutation, please cite this software."
-title: "palomar-verify: Standalone Zero-Dependency Go 8-Kernel Lean 4 Formal Verification Auditor and GitHub Action"
-version: "1.1.0"
+message: "If you use palomar-verify for Lean 4 multi-kernel verification, statement-closure auditing, QED_LEAF execution-boundary checks, Refuto spec-vacuity refutation, or proof-carrying in-toto/DSSE attestations, please cite this software."
+title: "palomar-verify: Standalone Zero-Dependency Go 8-Kernel Lean 4 Formal Verification Auditor, Proof-Carrying Attestation Engine, and GitHub Action"
+version: "1.2.0"
 date-released: "2026-12-29"
 type: software
 authors:
@@ -16,7 +16,7 @@ url: "https://jordanendres.com"
 repository-code: "https://github.com/inSeas0n/palomar-verify"
 license: MIT
 abstract: >-
-  palomar-verify v1.1.0 is a standalone, zero-dependency Go 1.24 CLI and reusable GitHub Action that audits Lean 4 repositories across all 8 Palomar verification kernels: K1 Lean kernel challenge/axioms replay, K2 leanchecker-paranoid, K3 nanoda_bin, K4 con-leche, K5 con-ron (chunked <=22 KiB argv-safe leanexport + optional lean4lean probe), K6 #trusted_closure statement-smuggling provenance audit plus arXiv:2612.19369 lexical K-hygiene, K7 QED_LEAF arXiv:2612.17783 Eq. 1 three-valued execution-boundary gate with passive zero-import Lean.readModuleData pre-import blocking and structural Advisor Non-Interference, and K8 Refuto (arXiv:2612.29792) compiled-.olean Expr polarity-aware triviality, vacuous-antecedent, and Padoa-separation boundary-guard auditing with optional auto-detected Z3 QF_LIA SMT-LIB2 escalation. Ships with verify, audit, self-test, and version commands, Palomar contract validation, C0..C3 / M|T|A trust profiling, cryptographic zero-writes tree fingerprinting, the independent Pure-Init Lean 4.37.0 MiniMerkle fixture (8/8 kernels), and 9/9 live K6/K7/K8 escape and vacuity fixtures (100% caught). Directed by Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh. Independent research by Jordan D. Endres; not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.
+  palomar-verify v1.2.0 is a standalone, zero-dependency Go 1.24 CLI and reusable GitHub Action that audits Lean 4 repositories across all 8 Palomar verification kernels (K1..K5 multi-kernel replay, K6 #trusted_closure, K7 QED_LEAF arXiv:2612.17783 with isolated multi-root main inspection, and K8 compiled-.olean Expr Refuto arXiv:2612.29792 with arbitrary-precision BigNat >= 2^64 support, theorem-linked Fin->Bool advisory classification, and optional Z3 QF_LIA escalation) and emits offline-verifiable proof-carrying supply-chain attestations combining in-toto Statement v1, DSSE v1 PAE Ed25519 signatures, RFC 6962 0x00/0x01 Merkle transparency proofs, and n >= 3f + 1 distinct-witness BFT checkpoints with 6-lock fail-closed OS/CI admission control and a self-hosted Pure-Init Lean 4.37.0 soundness proof (testdata/attest_spec/ProofCarryingAttest.lean). Ships with verify, audit, keygen, attest, verify-attestation, self-test (12/12 live escapes + MiniMerkle 8/8), and version commands. Directed by Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh. Independent research by Jordan D. Endres; not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.
 keywords:
   - lean4
   - formal-verification
@@ -25,7 +25,9 @@ keywords:
   - trusted-closure
   - qed-leaf
   - refuto
-  - spec-vacuity
-  - padoa-separation
+  - in-toto
+  - dsse
+  - rfc-6962
+  - bft-witness
   - github-action
   - zero-dependency-go

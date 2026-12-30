@@ -4,11 +4,79 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"math/big"
 	"os/exec"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
+)
+
+// BigNat represents an arbitrary-precision non-negative Lean 4 Nat literal
+// parsed cleanly from JSON integers (including >= 2^64, e.g., Curve25519 / 2^256)
+// or quoted decimal strings without int64 overflow.
+type BigNat struct {
+	Int *big.Int
+}
+
+// NewBigNat constructs a BigNat from a non-negative int64.
+func NewBigNat(v int64) *BigNat {
+	return &BigNat{Int: big.NewInt(v)}
+}
+
+// NewBigNatFromString parses a non-negative base-10 integer string into a BigNat.
+func NewBigNatFromString(s string) (*BigNat, bool) {
+	v, ok := new(big.Int).SetString(strings.TrimSpace(s), 10)
+	if !ok || v.Sign() < 0 {
+		return nil, false
+	}
+	return &BigNat{Int: v}, true
+}
+
+// UnmarshalJSON parses arbitrarily large non-negative JSON integer literals or decimal strings.
+func (b *BigNat) UnmarshalJSON(data []byte) error {
+	s := strings.TrimSpace(string(data))
+	if s == "" || s == "null" {
+		b.Int = nil
+		return nil
+	}
+	s = strings.Trim(s, `"`)
+	v, ok := new(big.Int).SetString(s, 10)
+	if !ok || v.Sign() < 0 {
+		return fmt.Errorf("invalid BigNat literal %q", s)
+	}
+	b.Int = v
+	return nil
+}
+
+// MarshalJSON emits a canonical base-10 JSON integer literal.
+func (b *BigNat) MarshalJSON() ([]byte, error) {
+	if b == nil || b.Int == nil {
+		return []byte("null"), nil
+	}
+	return []byte(b.Int.String()), nil
+}
+
+func (b *BigNat) isValid() bool {
+	return b != nil && b.Int != nil
+}
+
+func (b *BigNat) isZero() bool {
+	return b.isValid() && b.Int.Sign() == 0
+}
+
+func (b *BigNat) String() string {
+	if !b.isValid() {
+		return ""
+	}
+	return b.Int.String()
+}
+
+var (
+	bigZero           = big.NewInt(0)
+	bigOne            = big.NewInt(1)
+	bigTwo            = big.NewInt(2)
+	bigThree          = big.NewInt(3)
+	bigFiniteMaxConst = big.NewInt(256)
 )
 
 // RefutoExpr is the structured compiled-.olean Lean 4 Expr AST summary extracted
@@ -18,7 +86,7 @@ type RefutoExpr struct {
 	Name         string        `json:"name,omitempty"`
 	Binder       string        `json:"binder,omitempty"`
 	BinderSort   string        `json:"binder_sort,omitempty"`
-	NatVal       *int64        `json:"nat_val,omitempty"`
+	NatVal       *BigNat       `json:"nat_val,omitempty"`
 	BoolVal      *bool         `json:"bool_val,omitempty"`
 	NatMatchMode string        `json:"nat_match_mode,omitempty"` // succ | wild
 	Args         []*RefutoExpr `json:"args,omitempty"`
@@ -531,10 +599,10 @@ func exprEqual(a, b *RefutoExpr) bool {
 	if a.Kind != b.Kind || a.Name != b.Name || a.Binder != b.Binder || a.NatMatchMode != b.NatMatchMode {
 		return false
 	}
-	if (a.NatVal == nil) != (b.NatVal == nil) {
+	if a.NatVal.isValid() != b.NatVal.isValid() {
 		return false
 	}
-	if a.NatVal != nil && *a.NatVal != *b.NatVal {
+	if a.NatVal.isValid() && a.NatVal.Int.Cmp(b.NatVal.Int) != 0 {
 		return false
 	}
 	if (a.BoolVal == nil) != (b.BoolVal == nil) {
@@ -555,24 +623,24 @@ func exprEqual(a, b *RefutoExpr) bool {
 }
 
 func isNatZero(e *RefutoExpr) bool {
-	return e != nil && e.Kind == "const" && e.NatVal != nil && *e.NatVal == 0
+	return e != nil && e.Kind == "const" && e.NatVal.isZero()
 }
 
-func natConstVal(e *RefutoExpr) (int64, bool) {
+func natConstVal(e *RefutoExpr) (*big.Int, bool) {
 	if e == nil {
-		return 0, false
+		return nil, false
 	}
-	if e.Kind == "const" && e.NatVal != nil {
-		return *e.NatVal, true
+	if e.Kind == "const" && e.NatVal.isValid() {
+		return new(big.Int).Set(e.NatVal.Int), true
 	}
 	if e.Kind == "add" && len(e.Args) == 2 {
 		a, okA := natConstVal(e.Args[0])
 		b, okB := natConstVal(e.Args[1])
 		if okA && okB {
-			return a + b, true
+			return new(big.Int).Add(a, b), true
 		}
 	}
-	return 0, false
+	return nil, false
 }
 
 // isStrictlyPositiveNatExpr reports whether e is provably >= 1 for all Nat assignments.
@@ -581,7 +649,7 @@ func isStrictlyPositiveNatExpr(e *RefutoExpr) bool {
 		return false
 	}
 	if v, ok := natConstVal(e); ok {
-		return v >= 1
+		return v.Cmp(bigOne) >= 0
 	}
 	if e.Kind == "add" && len(e.Args) == 2 {
 		return isStrictlyPositiveNatExpr(e.Args[0]) || isStrictlyPositiveNatExpr(e.Args[1])
@@ -627,7 +695,7 @@ func evalStructural(e *RefutoExpr, varSorts map[string]string) triBool {
 			la, okA := natConstVal(e.Args[0])
 			rb, okB := natConstVal(e.Args[1])
 			if okA && okB {
-				if la == rb {
+				if la.Cmp(rb) == 0 {
 					return triTrue
 				}
 				return triFalse
@@ -650,7 +718,7 @@ func evalStructural(e *RefutoExpr, varSorts map[string]string) triBool {
 			la, okA := natConstVal(e.Args[0])
 			rb, okB := natConstVal(e.Args[1])
 			if okA && okB {
-				if la < rb {
+				if la.Cmp(rb) < 0 {
 					return triTrue
 				}
 				return triFalse
@@ -669,7 +737,7 @@ func evalStructural(e *RefutoExpr, varSorts map[string]string) triBool {
 			la, okA := natConstVal(e.Args[0])
 			rb, okB := natConstVal(e.Args[1])
 			if okA && okB {
-				if la <= rb {
+				if la.Cmp(rb) <= 0 {
 					return triTrue
 				}
 				return triFalse
@@ -859,13 +927,13 @@ func isPosGuardOnVar(e *RefutoExpr, varName string) bool {
 		}
 	case "le":
 		if len(e.Args) == 2 && e.Args[1].Kind == "var" && e.Args[1].Name == varName {
-			if c, ok := natConstVal(e.Args[0]); ok && c >= 1 {
+			if c, ok := natConstVal(e.Args[0]); ok && c.Cmp(bigOne) >= 0 {
 				return true
 			}
 		}
 	case "lt":
 		if len(e.Args) == 2 && e.Args[1].Kind == "var" && e.Args[1].Name == varName {
-			if c, ok := natConstVal(e.Args[0]); ok && c >= 0 {
+			if c, ok := natConstVal(e.Args[0]); ok && c.Sign() >= 0 {
 				return true
 			}
 		}
@@ -888,9 +956,10 @@ func isPosGuardOnVar(e *RefutoExpr, varName string) bool {
 
 // collectExprProps walks an expression to check purity (only pure Nat/Bool
 // arithmetic/logic without opaque/quantifier nodes), whether `+` is used, and
-// collects all integer constants for sound adaptive domain sizing.
-func collectExprProps(e *RefutoExpr) (pureQF bool, hasAdd bool, maxConst int64, consts []int64) {
+// collects all arbitrary-precision integer constants for sound adaptive domain sizing.
+func collectExprProps(e *RefutoExpr) (pureQF bool, hasAdd bool, maxConst *big.Int, consts []*big.Int) {
 	pureQF = true
+	maxConst = new(big.Int)
 	var walk func(n *RefutoExpr)
 	walk = func(n *RefutoExpr) {
 		if n == nil {
@@ -901,10 +970,10 @@ func collectExprProps(e *RefutoExpr) (pureQF bool, hasAdd bool, maxConst int64, 
 		case "top", "bot", "bool_lit", "var":
 			return
 		case "const":
-			if n.NatVal != nil {
-				v := *n.NatVal
-				if v > maxConst {
-					maxConst = v
+			if n.NatVal.isValid() {
+				v := new(big.Int).Set(n.NatVal.Int)
+				if v.Cmp(maxConst) > 0 {
+					maxConst.Set(v)
 				}
 				consts = append(consts, v)
 			} else {
@@ -928,132 +997,132 @@ func collectExprProps(e *RefutoExpr) (pureQF bool, hasAdd bool, maxConst int64, 
 	return pureQF, hasAdd, maxConst, consts
 }
 
-func evalFiniteVal(e *RefutoExpr, natEnv map[string]int64, boolEnv map[string]bool) (val int64, isBool bool, bVal bool, ok bool) {
+func evalFiniteVal(e *RefutoExpr, natEnv map[string]*big.Int, boolEnv map[string]bool) (val *big.Int, isBool bool, bVal bool, ok bool) {
 	if e == nil {
-		return 0, false, false, false
+		return nil, false, false, false
 	}
 	switch e.Kind {
 	case "top":
-		return 0, true, true, true
+		return nil, true, true, true
 	case "bot":
-		return 0, true, false, true
+		return nil, true, false, true
 	case "bool_lit":
 		if e.BoolVal == nil {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
-		return 0, true, *e.BoolVal, true
+		return nil, true, *e.BoolVal, true
 	case "const":
-		if e.NatVal == nil {
-			return 0, false, false, false
+		if !e.NatVal.isValid() {
+			return nil, false, false, false
 		}
-		return *e.NatVal, false, false, true
+		return new(big.Int).Set(e.NatVal.Int), false, false, true
 	case "var":
-		if v, exists := natEnv[e.Name]; exists {
-			return v, false, false, true
+		if v, exists := natEnv[e.Name]; exists && v != nil {
+			return new(big.Int).Set(v), false, false, true
 		}
 		if bv, exists := boolEnv[e.Name]; exists {
-			return 0, true, bv, true
+			return nil, true, bv, true
 		}
-		return 0, false, false, false
+		return nil, false, false, false
 	case "add":
 		if len(e.Args) != 2 {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		a, ab, _, okA := evalFiniteVal(e.Args[0], natEnv, boolEnv)
 		b, bb, _, okB := evalFiniteVal(e.Args[1], natEnv, boolEnv)
 		if !okA || !okB || ab || bb {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
-		return a + b, false, false, true
+		return new(big.Int).Add(a, b), false, false, true
 	case "eq":
 		if len(e.Args) != 2 {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		a, ab, av, okA := evalFiniteVal(e.Args[0], natEnv, boolEnv)
 		b, bb, bv, okB := evalFiniteVal(e.Args[1], natEnv, boolEnv)
 		if !okA || !okB || ab != bb {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		if ab {
-			return 0, true, av == bv, true
+			return nil, true, av == bv, true
 		}
-		return 0, true, a == b, true
+		return nil, true, a.Cmp(b) == 0, true
 	case "lt":
 		if len(e.Args) != 2 {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		a, ab, _, okA := evalFiniteVal(e.Args[0], natEnv, boolEnv)
 		b, bb, _, okB := evalFiniteVal(e.Args[1], natEnv, boolEnv)
 		if !okA || !okB || ab || bb {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
-		return 0, true, a < b, true
+		return nil, true, a.Cmp(b) < 0, true
 	case "le":
 		if len(e.Args) != 2 {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		a, ab, _, okA := evalFiniteVal(e.Args[0], natEnv, boolEnv)
 		b, bb, _, okB := evalFiniteVal(e.Args[1], natEnv, boolEnv)
 		if !okA || !okB || ab || bb {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
-		return 0, true, a <= b, true
+		return nil, true, a.Cmp(b) <= 0, true
 	case "not":
 		if len(e.Args) != 1 {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		_, ab, av, okA := evalFiniteVal(e.Args[0], natEnv, boolEnv)
 		if !okA || !ab {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
-		return 0, true, !av, true
+		return nil, true, !av, true
 	case "and":
 		if len(e.Args) != 2 {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		_, ab, av, okA := evalFiniteVal(e.Args[0], natEnv, boolEnv)
 		_, bb, bv, okB := evalFiniteVal(e.Args[1], natEnv, boolEnv)
 		if !okA || !okB || !ab || !bb {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
-		return 0, true, av && bv, true
+		return nil, true, av && bv, true
 	case "or":
 		if len(e.Args) != 2 {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		_, ab, av, okA := evalFiniteVal(e.Args[0], natEnv, boolEnv)
 		_, bb, bv, okB := evalFiniteVal(e.Args[1], natEnv, boolEnv)
 		if !okA || !okB || !ab || !bb {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
-		return 0, true, av || bv, true
+		return nil, true, av || bv, true
 	case "imp":
 		if len(e.Args) != 2 {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		_, ab, av, okA := evalFiniteVal(e.Args[0], natEnv, boolEnv)
 		_, bb, bv, okB := evalFiniteVal(e.Args[1], natEnv, boolEnv)
 		if !okA || !okB || !ab || !bb {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
-		return 0, true, (!av) || bv, true
+		return nil, true, (!av) || bv, true
 	case "iff":
 		if len(e.Args) != 2 {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		_, ab, av, okA := evalFiniteVal(e.Args[0], natEnv, boolEnv)
 		_, bb, bv, okB := evalFiniteVal(e.Args[1], natEnv, boolEnv)
 		if !okA || !okB || !ab || !bb {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
-		return 0, true, av == bv, true
+		return nil, true, av == bv, true
 	case "ite":
 		if len(e.Args) != 3 {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		_, cb, cv, okC := evalFiniteVal(e.Args[0], natEnv, boolEnv)
 		if !okC || !cb {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		if cv {
 			return evalFiniteVal(e.Args[1], natEnv, boolEnv)
@@ -1061,18 +1130,18 @@ func evalFiniteVal(e *RefutoExpr, natEnv map[string]int64, boolEnv map[string]bo
 		return evalFiniteVal(e.Args[2], natEnv, boolEnv)
 	case "nat_match":
 		if len(e.Args) != 3 {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
 		sv, sb, _, okS := evalFiniteVal(e.Args[0], natEnv, boolEnv)
 		if !okS || sb {
-			return 0, false, false, false
+			return nil, false, false, false
 		}
-		if sv == 0 {
+		if sv.Sign() == 0 {
 			return evalFiniteVal(e.Args[1], natEnv, boolEnv)
 		}
-		boundVal := sv - 1
+		boundVal := new(big.Int).Sub(sv, bigOne)
 		if e.NatMatchMode == "wild" {
-			boundVal = sv
+			boundVal = new(big.Int).Set(sv)
 		}
 		oldVal, hadOld := natEnv[e.Binder]
 		natEnv[e.Binder] = boundVal
@@ -1084,7 +1153,7 @@ func evalFiniteVal(e *RefutoExpr, natEnv map[string]int64, boolEnv map[string]bo
 		}
 		return v, isB, bv, okR
 	default:
-		return 0, false, false, false
+		return nil, false, false, false
 	}
 }
 
@@ -1100,7 +1169,7 @@ type finiteEvalResult struct {
 func probeFiniteDomain(binders []k8BinderPayload, body *RefutoExpr) finiteEvalResult {
 	res := finiteEvalResult{allDecided: true}
 	if len(binders) == 0 {
-		_, isB, bv, ok := evalFiniteVal(body, map[string]int64{}, map[string]bool{})
+		_, isB, bv, ok := evalFiniteVal(body, map[string]*big.Int{}, map[string]bool{})
 		if !ok || !isB {
 			return finiteEvalResult{allDecided: false}
 		}
@@ -1126,16 +1195,22 @@ func probeFiniteDomain(binders []k8BinderPayload, body *RefutoExpr) finiteEvalRe
 	if !pureQF {
 		return finiteEvalResult{allDecided: false}
 	}
+	// Safe finite-domain ceiling: when constants exceed 256 (e.g., 2^64 / 2^255-19),
+	// skip brute-force finite enumeration cleanly and rely on exact Z3 QF_LIA.
+	if maxConst.Cmp(bigFiniteMaxConst) > 0 {
+		return finiteEvalResult{allDecided: false}
+	}
 
 	// Build adaptive Nat probe domain containing {0,1,2,3} plus AST literal boundaries.
 	natDomainSet := map[int64]bool{0: true, 1: true, 2: true, 3: true}
 	for _, c := range consts {
-		if c >= 0 && c <= 1_000_000 {
-			if c > 0 {
-				natDomainSet[c-1] = true
+		if c.Sign() >= 0 && c.Cmp(bigFiniteMaxConst) <= 0 {
+			ci := c.Int64()
+			if ci > 0 {
+				natDomainSet[ci-1] = true
 			}
-			natDomainSet[c] = true
-			natDomainSet[c+1] = true
+			natDomainSet[ci] = true
+			natDomainSet[ci+1] = true
 		}
 	}
 	natDom := make([]int64, 0, len(natDomainSet))
@@ -1143,22 +1218,23 @@ func probeFiniteDomain(binders []k8BinderPayload, body *RefutoExpr) finiteEvalRe
 		natDom = append(natDom, v)
 	}
 	slices.Sort(natDom)
+	maxConstI64 := maxConst.Int64()
 	if len(natDom) > 10 {
 		// Keep {0,1,2,3} and the upper boundary around maxConst to bound Cartesian product.
 		natDom = []int64{0, 1, 2, 3}
-		if maxConst > 3 {
-			if maxConst-1 > 3 {
-				natDom = append(natDom, maxConst-1)
+		if maxConstI64 > 3 {
+			if maxConstI64-1 > 3 {
+				natDom = append(natDom, maxConstI64-1)
 			}
-			natDom = append(natDom, maxConst, maxConst+1)
+			natDom = append(natDom, maxConstI64, maxConstI64+1)
 		}
 	}
 
 	// Order-type completeness theorem for quantifier-free (Nat, <, =, consts) without `+`:
 	// if maxConst <= 2 and !hasAdd and natDom contains 0..maxConst+len(binders),
 	// every possible Nat^k order type is represented in natDom.
-	if !hasAdd && maxConst <= 2 {
-		needed := maxConst + int64(len(binders))
+	if !hasAdd && maxConst.Cmp(bigTwo) <= 0 {
+		needed := maxConstI64 + int64(len(binders))
 		allCovered := true
 		for v := int64(0); v <= needed; v++ {
 			if !slices.Contains(natDom, v) {
@@ -1169,7 +1245,7 @@ func probeFiniteDomain(binders []k8BinderPayload, body *RefutoExpr) finiteEvalRe
 		res.complete = allCovered
 	}
 
-	natEnv := make(map[string]int64, len(binders))
+	natEnv := make(map[string]*big.Int, len(binders))
 	boolEnv := make(map[string]bool, len(binders))
 	formatEnv := func() string {
 		parts := make([]string, 0, len(binders))
@@ -1177,7 +1253,7 @@ func probeFiniteDomain(binders []k8BinderPayload, body *RefutoExpr) finiteEvalRe
 			if b.Sort == "Bool" {
 				parts = append(parts, fmt.Sprintf("%s=%t", b.Name, boolEnv[b.Name]))
 			} else {
-				parts = append(parts, fmt.Sprintf("%s=%d", b.Name, natEnv[b.Name]))
+				parts = append(parts, fmt.Sprintf("%s=%s", b.Name, natEnv[b.Name].String()))
 			}
 		}
 		return strings.Join(parts, ", ")
@@ -1216,7 +1292,7 @@ func probeFiniteDomain(binders []k8BinderPayload, body *RefutoExpr) finiteEvalRe
 			delete(boolEnv, b.Name)
 		} else {
 			for _, nv := range natDom {
-				natEnv[b.Name] = nv
+				natEnv[b.Name] = big.NewInt(nv)
 				walk(idx + 1)
 			}
 			delete(natEnv, b.Name)
@@ -1380,10 +1456,10 @@ func exprToSMTLIB2(e *RefutoExpr, varSorts map[string]smtSort) (string, smtSort,
 		}
 		return "false", smtSortBool, true
 	case "const":
-		if e.NatVal == nil {
+		if !e.NatVal.isValid() {
 			return "", smtSortUnknown, false
 		}
-		return strconv.FormatInt(*e.NatVal, 10), smtSortInt, true
+		return e.NatVal.String(), smtSortInt, true
 	case "var":
 		st, ok := varSorts[e.Name]
 		if !ok || st == smtSortUnknown {
@@ -1849,7 +1925,23 @@ func evaluateKernel8Refuto(
 	}
 
 	var findings []Kernel8Finding
+	var advisories []Kernel8Advisory
 	refutedSpecs := make(map[string]bool)
+
+	isUnreferencedFinBoolData := func(sp k8SpecPayload, st *predUsageStats) bool {
+		if sp.RetSort != "Bool" || len(sp.Binders) == 0 {
+			return false
+		}
+		if st != nil && st.totalUses > 0 {
+			return false
+		}
+		for _, b := range sp.Binders {
+			if b.Sort != "Fin" {
+				return false
+			}
+		}
+		return true
+	}
 
 	// 1. Evaluate every tracked Spec Prop/Bool definition.
 	for _, sp := range specs {
@@ -1924,6 +2016,22 @@ func evaluateKernel8Refuto(
 		}
 
 		// Polarity-aware refutation (Refuto Corollary 3).
+		// Sound theorem-linked hygiene: an unreferenced concrete Fin-indexed Bool
+		// fixture (e.g. `Fin 3 -> Bool := fun _ => true` bitmask data witness) that
+		// never appears as a safety predicate in any theorem is reported transparently
+		// as an advisory (`UNREFERENCED_CONCRETE_BOOL_DATA`) rather than a vacuity
+		// false positive. All Prop predicates, all theorem-referenced Bool predicates,
+		// and all non-Fin parameterized Bool predicates remain strictly fail-closed.
+		if (isTrivTrue || isTrivFalse) && isUnreferencedFinBoolData(sp, st) {
+			advisories = append(advisories, Kernel8Advisory{
+				Kind:        "UNREFERENCED_CONCRETE_BOOL_DATA",
+				Declaration: sp.Name,
+				Module:      sp.Module,
+				Detail:      fmt.Sprintf("compiled .olean concrete Fin->Bool fixture %s is constant but never referenced as a predicate in any audited theorem", sp.Name),
+			})
+			k8.Classification.UnverifiedQuantifiedComplex++
+			continue
+		}
 		if isTrivTrue && (posOnly || (isParamConstBool && !negOnly)) {
 			findings = append(findings, Kernel8Finding{
 				Kind:        "refuted_triv_true_pos",
@@ -2045,6 +2153,7 @@ func evaluateKernel8Refuto(
 	}
 
 	k8.Findings = findings
+	k8.Advisories = advisories
 	k8.RefutedCount = len(findings)
 	if k8.RefutedCount == 0 {
 		k8.Status = "PASS_REFUTO_CLEAN"

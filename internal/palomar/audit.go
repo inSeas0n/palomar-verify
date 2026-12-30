@@ -178,6 +178,10 @@ func stripReportHostPaths(rep *AuditReport, absRepo string) {
 			rep.Kernel8Refuto.Findings[i].Detail = sanitizeTextHostPaths(rep.Kernel8Refuto.Findings[i].Detail, absRepo, homeDir)
 			rep.Kernel8Refuto.Findings[i].Witness = sanitizeTextHostPaths(rep.Kernel8Refuto.Findings[i].Witness, absRepo, homeDir)
 		}
+		for i := range rep.Kernel8Refuto.Advisories {
+			rep.Kernel8Refuto.Advisories[i].Declaration = sanitizeTextHostPaths(rep.Kernel8Refuto.Advisories[i].Declaration, absRepo, homeDir)
+			rep.Kernel8Refuto.Advisories[i].Detail = sanitizeTextHostPaths(rep.Kernel8Refuto.Advisories[i].Detail, absRepo, homeDir)
+		}
 	}
 }
 

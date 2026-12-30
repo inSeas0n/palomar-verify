@@ -27,6 +27,14 @@ inputs:
     description: "Optional directory containing external kernel binaries (`leanexport`, `leanchecker-paranoid`, `nanoda_bin`, `con-leche`, `con-ron`)."
     required: false
     default: ""
+  attest:
+    description: "When `true`, also emit a zero-dep Ed25519 in-toto v1 DSSE + RFC 6962 + witness attestation bundle using ephemeral or provided keys."
+    required: false
+    default: "false"
+  attestation-out:
+    description: "Optional output path for the signed proof-carrying attestation bundle JSON when `attest: true`."
+    required: false
+    default: ""
 
 outputs:
   ok:
@@ -47,6 +55,9 @@ outputs:
   report-path:
     description: "Path to the sanitized JSON audit report."
     value: ${{ steps.run-audit.outputs.report-path }}
+  attestation-path:
+    description: "Path to the signed proof-carrying attestation bundle JSON when `attest: true`."
+    value: ${{ steps.run-audit.outputs.attestation-path }}
 
 runs:
   using: "composite"
@@ -81,9 +92,12 @@ runs:
         INPUT_Z3: ${{ inputs.z3 }}
         INPUT_CHECK_CONTRACT: ${{ inputs.check-contract }}
         INPUT_KERNEL_BIN_DIR: ${{ inputs.kernel-bin-dir }}
+        INPUT_ATTEST: ${{ inputs.attest }}
+        INPUT_ATTESTATION_OUT: ${{ inputs.attestation-out }}
       run: |
         set -uo pipefail
         REPORT_PATH="${RUNNER_TEMP}/palomar-verify-report.json"
+        ATTEST_PATH="${INPUT_ATTESTATION_OUT:-${RUNNER_TEMP}/palomar-attestation.bundle.json}"
         ARGS=(audit "${INPUT_REPO_PATH}" "--mode=${INPUT_MODE}" "--z3=${INPUT_Z3}" --pretty --strip-host-paths)
         if [ "${INPUT_CHECK_CONTRACT}" = "true" ]; then
           ARGS+=(--check-contract)
@@ -105,6 +119,23 @@ runs:
         K8_VAL=$(jq -r '.kernel8_refuto.status // "INCONCLUSIVE"' "${REPORT_PATH}" 2>/dev/null || echo "INCONCLUSIVE")
         P8_VAL=$(jq -r '.palomar_8kernel_passed // false' "${REPORT_PATH}" 2>/dev/null || echo "false")
 
+        OUT_ATTEST=""
+        if [ "${INPUT_ATTEST}" = "true" ] && [ "${RC}" = "0" ]; then
+          KEY_DIR="${RUNNER_TEMP}/palomar-ephemeral-keys"
+          mkdir -p "${KEY_DIR}"
+          "${PALOMAR_VERIFY_BIN}" keygen --out "${KEY_DIR}/signer.json" --name "ci-signer" >/dev/null
+          "${PALOMAR_VERIFY_BIN}" keygen --out "${KEY_DIR}/w1.json" --name "ci-w1" >/dev/null
+          "${PALOMAR_VERIFY_BIN}" keygen --out "${KEY_DIR}/w2.json" --name "ci-w2" >/dev/null
+          "${PALOMAR_VERIFY_BIN}" keygen --out "${KEY_DIR}/w3.json" --name "ci-w3" >/dev/null
+          "${PALOMAR_VERIFY_BIN}" keygen --out "${KEY_DIR}/w4.json" --pub-out "${KEY_DIR}/w4.pub.json" --name "ci-w4" >/dev/null
+          ATTEST_ARGS=(attest --repo "${INPUT_REPO_PATH}" --signer-key "${KEY_DIR}/signer.json" --witness-keys "${KEY_DIR}/w1.json,${KEY_DIR}/w2.json,${KEY_DIR}/w3.json" --witness-pub-keys "${KEY_DIR}/w4.pub.json" --f-byzantine 1 --z3 "${INPUT_Z3}" --out "${ATTEST_PATH}" --trust-root-out "${RUNNER_TEMP}/palomar-trust-root.json" --pretty)
+          if [ "${INPUT_MODE}" = "lean-k167" ]; then
+            ATTEST_ARGS+=(--allow-missing-external-kernels)
+          fi
+          "${PALOMAR_VERIFY_BIN}" "${ATTEST_ARGS[@]}" >/dev/null
+          OUT_ATTEST="${ATTEST_PATH}"
+        fi
+
         {
           echo "ok=${OK_VAL}"
           echo "verdict=${VERDICT_VAL}"
@@ -112,6 +143,7 @@ runs:
           echo "kernel8_status=${K8_VAL}"
           echo "palomar8_passed=${P8_VAL}"
           echo "report-path=${REPORT_PATH}"
+          echo "attestation-path=${OUT_ATTEST}"
         } >> "${GITHUB_OUTPUT}"
 
         {

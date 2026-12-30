@@ -50,4 +50,13 @@ func TestCLIVersionHelpAndExitCodes(t *testing.T) {
 	if rc := run([]string{"verify", "--repo", "nonexistent-dir-palomar-test-xyz"}); rc != 1 {
 		t.Fatalf("verify nonexistent dir expected fail-closed rc=1, got %d", rc)
 	}
+	if rc := run([]string{"keygen"}); rc != 2 {
+		t.Fatalf("keygen missing --out expected rc=2, got %d", rc)
+	}
+	if rc := run([]string{"attest"}); rc != 2 {
+		t.Fatalf("attest missing keys expected rc=2, got %d", rc)
+	}
+	if rc := run([]string{"verify-attestation"}); rc != 2 {
+		t.Fatalf("verify-attestation missing args expected rc=2, got %d", rc)
+	}
 }

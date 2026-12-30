@@ -71,8 +71,8 @@ func runLakeBuild(t *testing.T, lakeDir string) {
 	}
 }
 
-func int64Ptr(v int64) *int64 { return &v }
-func boolPtr(v bool) *bool    { return &v }
+func bigNatPtr(v int64) *BigNat { return NewBigNat(v) }
+func boolPtr(v bool) *bool      { return &v }
 
 func TestDecideQedLeafEq1AdvisorNonInterference(t *testing.T) {
 	if got := DecideQedLeafEq1(true, true, 0, 0, 0); got != "passed" {
@@ -199,7 +199,7 @@ func TestKernel8RefutoPureGoEvaluatorAndZeroFalsePositives(t *testing.T) {
 					Kind: "lt",
 					Args: []*RefutoExpr{
 						{Kind: "var", Name: "x"},
-						{Kind: "const", Name: "100", NatVal: int64Ptr(100)},
+						{Kind: "const", Name: "100", NatVal: bigNatPtr(100)},
 					},
 				},
 			},
@@ -243,7 +243,7 @@ func TestKernel8RefutoPureGoEvaluatorAndZeroFalsePositives(t *testing.T) {
 				Body: &RefutoExpr{
 					Kind: "ite",
 					Args: []*RefutoExpr{
-						{Kind: "eq", Args: []*RefutoExpr{{Kind: "var", Name: "r"}, {Kind: "const", Name: "0", NatVal: int64Ptr(0)}}},
+						{Kind: "eq", Args: []*RefutoExpr{{Kind: "var", Name: "r"}, {Kind: "const", Name: "0", NatVal: bigNatPtr(0)}}},
 						{Kind: "top"},
 						{Kind: "lt", Args: []*RefutoExpr{{Kind: "var", Name: "n"}, {Kind: "var", Name: "r"}}},
 					},
@@ -259,19 +259,19 @@ func TestKernel8RefutoPureGoEvaluatorAndZeroFalsePositives(t *testing.T) {
 					{
 						Kind: "and",
 						Args: []*RefutoExpr{
-							{Kind: "eq", Args: []*RefutoExpr{{Kind: "var", Name: "x"}, {Kind: "const", Name: "0", NatVal: int64Ptr(0)}}},
-							{Kind: "lt", Args: []*RefutoExpr{{Kind: "const", Name: "0", NatVal: int64Ptr(0)}, {Kind: "var", Name: "x"}}},
+							{Kind: "eq", Args: []*RefutoExpr{{Kind: "var", Name: "x"}, {Kind: "const", Name: "0", NatVal: bigNatPtr(0)}}},
+							{Kind: "lt", Args: []*RefutoExpr{{Kind: "const", Name: "0", NatVal: bigNatPtr(0)}, {Kind: "var", Name: "x"}}},
 						},
 					},
 				},
-				Conclusion: &RefutoExpr{Kind: "eq", Args: []*RefutoExpr{{Kind: "var", Name: "x"}, {Kind: "const", Name: "42", NatVal: int64Ptr(42)}}},
+				Conclusion: &RefutoExpr{Kind: "eq", Args: []*RefutoExpr{{Kind: "var", Name: "x"}, {Kind: "const", Name: "42", NatVal: bigNatPtr(42)}}},
 			},
 			{
 				Name:    "Bad.Proofs.guarded_only",
 				Module:  "Bad.Proofs",
 				Binders: []k8BinderPayload{{Name: "r", Sort: "Nat"}, {Name: "n", Sort: "Nat"}},
 				Hypotheses: []*RefutoExpr{
-					{Kind: "lt", Args: []*RefutoExpr{{Kind: "const", Name: "0", NatVal: int64Ptr(0)}, {Kind: "var", Name: "r"}}},
+					{Kind: "lt", Args: []*RefutoExpr{{Kind: "const", Name: "0", NatVal: bigNatPtr(0)}, {Kind: "var", Name: "r"}}},
 				},
 				Conclusion: &RefutoExpr{Kind: "lt", Args: []*RefutoExpr{{Kind: "var", Name: "n"}, {Kind: "var", Name: "r"}}},
 				PredUses: []k8PredUsePayload{
@@ -306,8 +306,8 @@ func TestKernel8RefutoPureGoEvaluatorAndZeroFalsePositives(t *testing.T) {
 				Module:  "Demo.Proofs",
 				Binders: []k8BinderPayload{{Name: "x", Sort: "Nat"}},
 				Hypotheses: []*RefutoExpr{
-					{Kind: "eq", Args: []*RefutoExpr{{Kind: "var", Name: "x"}, {Kind: "const", Name: "0", NatVal: int64Ptr(0)}}},
-					{Kind: "lt", Args: []*RefutoExpr{{Kind: "const", Name: "0", NatVal: int64Ptr(0)}, {Kind: "var", Name: "x"}}},
+					{Kind: "eq", Args: []*RefutoExpr{{Kind: "var", Name: "x"}, {Kind: "const", Name: "0", NatVal: bigNatPtr(0)}}},
+					{Kind: "lt", Args: []*RefutoExpr{{Kind: "const", Name: "0", NatVal: bigNatPtr(0)}, {Kind: "var", Name: "x"}}},
 				},
 				Conclusion: &RefutoExpr{Kind: "bot"},
 			},
@@ -472,14 +472,14 @@ func TestHardNegativeEscapes9of9AndSelfTest(t *testing.T) {
 	rootFS := os.DirFS(filepath.Join("..", ".."))
 
 	// Test full self-test with --z3=auto (uses Z3 if installed on PATH).
-	t.Run("selftest_9_of_9_z3_auto", func(t *testing.T) {
+	t.Run("selftest_12_of_12_z3_auto", func(t *testing.T) {
 		st := RunSelfTest(ctx, rootFS, SelfTestOptions{
 			Z3Mode:         Z3ModeAuto,
 			StripHostPaths: true,
 		})
-		if !st.OK || !st.PositivePassed || st.EscapesCaught != 9 || st.EscapesTotal != 9 {
+		if !st.OK || !st.PositivePassed || st.EscapesCaught != 12 || st.EscapesTotal != 12 {
 			raw, _ := json.MarshalIndent(st, "", "  ")
-			t.Fatalf("self-test expected PASS 9/9 + MiniMerkle, got:\n%s", string(raw))
+			t.Fatalf("self-test expected PASS 12/12 + MiniMerkle, got:\n%s", string(raw))
 		}
 		for _, c := range st.Escapes {
 			if !c.Passed || !c.ZeroWrites {

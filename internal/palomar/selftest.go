@@ -2,6 +2,9 @@ package palomar
 
 import (
 	"context"
+	"crypto/ed25519"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -139,8 +142,8 @@ func hasK8FindingKind(rep AuditReport, kind string) bool {
 }
 
 // RunSelfTest builds and audits the clean MiniMerkle third-party fixture plus
-// all 9/9 live Lean 4.37.0 K6/K7/K8 escape and vacuity fixtures in isolated
-// temporary directories.
+// all 12/12 live Lean 4.37.0 K6/K7/K8 & proof-carrying attestation escape fixtures
+// in isolated temporary directories.
 func RunSelfTest(ctx context.Context, fixtures fs.FS, opts SelfTestOptions) SelfTestReport {
 	start := time.Now()
 	z3Mode, z3Err := normalizeZ3Mode(opts.Z3Mode)
@@ -161,7 +164,7 @@ func RunSelfTest(ctx context.Context, fixtures fs.FS, opts SelfTestOptions) Self
 	z3Path, z3Found := DetectZ3Binary(z3Mode)
 	repOut := SelfTestReport{
 		Version:      Version,
-		EscapesTotal: 9,
+		EscapesTotal: 12,
 		Z3Mode:       z3Mode,
 		Z3Detected:   z3Found,
 		Z3Path:       z3Path,
@@ -357,6 +360,33 @@ func RunSelfTest(ctx context.Context, fixtures fs.FS, opts SelfTestOptions) Self
 					"neg_k8_v03_padoa_underconstrained.lean",
 					"import VacuityV03\n\ntheorem challenge_retained_positive_guard (r n : Nat) (hr : 1 ≤ r) (h : RefutoVacuity.V03.GuardedSafe r n) : n < r :=\n  RefutoVacuity.V03.retained_positive_guard r n hr h\n\n#print axioms challenge_retained_positive_guard\n",
 					"refuted_padoa_underconstrained", z3Mode, opts.KernelBinDir, allowMissingExt, opts.StripHostPaths)
+			},
+		},
+		{
+			id:       "k8_bignat_gt_int64",
+			category: "k8",
+			expected: "Parses >=2^64 & 2^255-19 BigNat cleanly without int64 overflow and refutes vacuity (refuted_triv_true_pos)",
+			run: func(c context.Context) SelfTestCaseResult {
+				return runK8VacuityEscape(c, fixtures, "k8_bignat_gt_int64", "BigNatV10",
+					"neg_k8_bignat_gt_int64.lean",
+					"import BigNatV10\n\ntheorem challenge_bignat (x : Nat) (h : x < 18446744073709551616) : RefutoBigNat.V10.Curve25519Bound x ∧ RefutoBigNat.V10.VacuousAlongBigNat x :=\n  RefutoBigNat.V10.bignat_bound_holds x h\n\n#print axioms challenge_bignat\n",
+					"refuted_triv_true_pos", z3Mode, opts.KernelBinDir, allowMissingExt, opts.StripHostPaths)
+			},
+		},
+		{
+			id:       "k67_dual_root_main",
+			category: "k7",
+			expected: "Dual main modules audited cleanly without main collision; TRUST_CRITICAL partial caught in second main",
+			run: func(c context.Context) SelfTestCaseResult {
+				return runDualRootMainEscape(c, fixtures, z3Mode, opts.KernelBinDir, opts.StripHostPaths)
+			},
+		},
+		{
+			id:       "attest_tamper_sybil_second_preimage",
+			category: "attest",
+			expected: "Clean 3-of-4 bundle ADMIT; subject tamper, Sybil witness replay, and RFC 6962 0x01 second-preimage all DENY",
+			run: func(c context.Context) SelfTestCaseResult {
+				return runAttestEscapeSelfTest()
 			},
 		},
 	}
@@ -589,4 +619,244 @@ func runK8VacuityEscape(
 			wantFindingKind, rep.OK, k17Clean, rep.Palomar7KernelPassed, rep.Kernel8Refuto, rep.Violations)
 	}
 	return summarizeCase(id, "k8", expected, rep, passed, detail)
+}
+
+func runDualRootMainEscape(
+	ctx context.Context,
+	fixtures fs.FS,
+	z3Mode string,
+	kernelBinDir string,
+	stripHostPaths bool,
+) SelfTestCaseResult {
+	id := "k67_dual_root_main"
+	expected := "Dual main modules audited without collision; TRUST_CRITICAL partial caught"
+	tmpDir, err := os.MkdirTemp("", "palomar-selftest-"+id+"-*")
+	if err != nil {
+		return SelfTestCaseResult{ID: id, Category: "k7", Passed: false, Expected: expected, Detail: err.Error()}
+	}
+	defer os.RemoveAll(tmpDir)
+
+	if err := extractEmbeddedSubtree(fixtures, "testdata/third_party_fixture", tmpDir); err != nil {
+		return SelfTestCaseResult{ID: id, Category: "k7", Passed: false, Expected: expected, Detail: err.Error()}
+	}
+	snippet, err := fs.ReadFile(fixtures, "testdata/escapes_k6_k7_k8/neg_k67_dual_root_main.lean")
+	if err != nil {
+		return SelfTestCaseResult{ID: id, Category: "k7", Passed: false, Expected: expected, Detail: err.Error()}
+	}
+
+	// Write two independent modules exporting top-level `main`:
+	// 1. Benign CLI driver `EmitGoldenVectors.lean`
+	// 2. Trust-critical `MiniMerkle/Proofs/EscapeProofs.lean` containing `main` + `partial def sneakyLoop`
+	emitSrc := "import MiniMerkle.Spec.MerkleSpec\ndef main : IO Unit := IO.println \"ok\"\n"
+	if err := os.WriteFile(filepath.Join(tmpDir, "EmitGoldenVectors.lean"), []byte(emitSrc), 0o644); err != nil {
+		return SelfTestCaseResult{ID: id, Category: "k7", Passed: false, Expected: expected, Detail: err.Error()}
+	}
+	escapePath := filepath.Join(tmpDir, "MiniMerkle", "Proofs", "EscapeProofs.lean")
+	if err := os.WriteFile(escapePath, snippet, 0o644); err != nil {
+		return SelfTestCaseResult{ID: id, Category: "k7", Passed: false, Expected: expected, Detail: err.Error()}
+	}
+
+	lakeToml := `name = "MiniMerkle"
+version = "1.0.0"
+defaultTargets = ["MiniMerkle", "Challenge", "EmitGoldenVectors", "MiniMerkle.Proofs.EscapeProofs"]
+
+[[lean_lib]]
+name = "MiniMerkle"
+
+[[lean_lib]]
+name = "Challenge"
+
+[[lean_lib]]
+name = "EmitGoldenVectors"
+`
+	if err := os.WriteFile(filepath.Join(tmpDir, "lakefile.toml"), []byte(lakeToml), 0o644); err != nil {
+		return SelfTestCaseResult{ID: id, Category: "k7", Passed: false, Expected: expected, Detail: err.Error()}
+	}
+	_ = os.Remove(filepath.Join(tmpDir, "comparator.json"))
+
+	if err := runLakeBuildDir(ctx, tmpDir); err != nil {
+		return SelfTestCaseResult{ID: id, Category: "k7", Passed: false, Expected: expected, Detail: err.Error()}
+	}
+
+	rep := Audit(ctx, AuditOptions{
+		RepoPath:                    tmpDir,
+		Mode:                        ModeFull8,
+		Kernels:                     Kernels6To8,
+		CheckContract:               false,
+		AllowMissingExternalKernels: true,
+		Z3Mode:                      z3Mode,
+		KernelBinDir:                kernelBinDir,
+		StripHostPaths:              stripHostPaths,
+	})
+
+	noMainCollision := true
+	for _, v := range rep.Violations {
+		if strings.Contains(v, "already contains 'main'") {
+			noMainCollision = false
+			break
+		}
+	}
+	ok := !rep.OK && rep.ZeroWrites && noMainCollision &&
+		rep.Kernel7QedLeaf != nil &&
+		rep.Kernel7QedLeaf.Phase2CompiledScanned &&
+		rep.Kernel7QedLeaf.Outcome == "failed" &&
+		hasK7ViolationKind(rep, "partial")
+
+	detail := "isolated dual-main inspection avoided main collision and caught TRUST_CRITICAL partial in second main module"
+	if !ok {
+		detail = fmt.Sprintf("expected isolated dual-main partial catch; got ok=%t p2=%v k7=%+v viols=%v",
+			rep.OK, rep.Kernel7QedLeaf != nil && rep.Kernel7QedLeaf.Phase2CompiledScanned, rep.Kernel7QedLeaf, rep.Violations)
+	}
+	return summarizeCase(id, "k7", expected, rep, ok, detail)
+}
+
+func runAttestEscapeSelfTest() SelfTestCaseResult {
+	id := "attest_tamper_sybil_second_preimage"
+	expected := "Clean 3-of-4 ADMIT; subject tamper, Sybil witness replay, and RFC 6962 0x01 second-preimage all DENY"
+	fail := func(msg string) SelfTestCaseResult {
+		return SelfTestCaseResult{ID: id, Category: "attest", Passed: false, Expected: expected, ActualVerdict: "FAIL", ZeroWrites: true, Detail: msg}
+	}
+
+	tmpDir, err := os.MkdirTemp("", "palomar-selftest-"+id+"-*")
+	if err != nil {
+		return fail(err.Error())
+	}
+	defer os.RemoveAll(tmpDir)
+
+	shaPath := filepath.Join(tmpDir, "SHA256SUMS.txt")
+	if err := os.WriteFile(shaPath, []byte("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  LICENSE\n"), 0o644); err != nil {
+		return fail(err.Error())
+	}
+
+	signerKF, err := GenerateSigningKeyPair("selftest-signer")
+	if err != nil {
+		return fail(err.Error())
+	}
+	spBytes, _ := hex.DecodeString(signerKF.PrivateKeyHex)
+	signerPriv := ed25519.PrivateKey(spBytes)
+
+	var witEntries []TrustedKeyEntry
+	var witPrivs []ed25519.PrivateKey
+	for i := 0; i < 4; i++ {
+		wk, wErr := GenerateSigningKeyPair(fmt.Sprintf("w%d", i+1))
+		if wErr != nil {
+			return fail(wErr.Error())
+		}
+		witEntries = append(witEntries, TrustedKeyEntry{KeyID: wk.KeyID, Name: wk.Name, PublicKeyHex: wk.PublicKeyHex})
+		pb, _ := hex.DecodeString(wk.PrivateKeyHex)
+		witPrivs = append(witPrivs, ed25519.PrivateKey(pb))
+	}
+
+	subjects, _, err := collectDefaultRepoSubjects(tmpDir, nil)
+	if err != nil {
+		return fail(err.Error())
+	}
+	stmt := InTotoStatementV1{
+		Type:          InTotoStatementTypeV1,
+		Subject:       subjects,
+		PredicateType: PalomarPredicateTypeV1,
+		Predicate: PalomarAttestationPredicate{
+			PalomarVerifyVersion: Version,
+			Repo:                 "selftest-attest",
+			Verdict:              "PASS",
+			TrustProfile:         "C3/A",
+			Palomar8Passed:       true,
+			KernelsPassed:        []string{"con-leche", "con-ron", "kernel6-trusted-closure", "kernel7-qed-leaf", "kernel8-refuto", "lean-kernel-challenge", "leanchecker-paranoid", "nanoda_bin"},
+			K6Status:             "PASS_TRUSTED_CLOSURE",
+			K6Smuggled:           0,
+			K7Outcome:            "passed",
+			K7Theorems:           6,
+			K8Status:             "PASS_REFUTO_CLEAN",
+			K8RefutedCount:       0,
+			AxiomsObserved:       []string{},
+			TcbPct:               2.0,
+			HostPathsClean:       true,
+		},
+	}
+	stmtBytes, _ := json.Marshal(stmt)
+	dsseEnv, err := SignDSSE(DSSEPayloadTypeInToto, stmtBytes, signerPriv)
+	if err != nil {
+		return fail(err.Error())
+	}
+	dsseCanon, _ := json.Marshal(dsseEnv)
+	tProof, err := BuildRFC6962Proof([][]byte{[]byte("genesis-leaf"), dsseCanon}, 1)
+	if err != nil {
+		return fail(err.Error())
+	}
+	origin := "palomar-verify.org/selftest/v1"
+	cp, err := SignWitnessCheckpoint(origin, tProof.TreeSize, tProof.RootHash, witPrivs[:3])
+	if err != nil {
+		return fail(err.Error())
+	}
+	tr := &WitnessTrustRoot{
+		SchemaVersion:  WitnessTrustRootSchemaVersion,
+		Origin:         origin,
+		FByzantine:     1,
+		TotalWitnesses: 4,
+		MinQuorum:      3,
+		Signers:        []TrustedKeyEntry{{KeyID: signerKF.KeyID, Name: signerKF.Name, PublicKeyHex: signerKF.PublicKeyHex}},
+		Witnesses:      witEntries,
+	}
+	bundle := &AttestationBundle{
+		SchemaVersion: AttestationBundleSchemaVersion,
+		DSSE:          *dsseEnv,
+		Transparency:  *tProof,
+		Checkpoint:    *cp,
+	}
+	pol := DefaultAdmissionPolicy()
+	pol.PinnedTreeSize = 2
+
+	// Positive control: clean bundle must ADMIT.
+	pos := VerifyAttestationBundle(bundle, tr, pol, tmpDir)
+	if !pos.Admitted {
+		return fail(fmt.Sprintf("clean attestation bundle failed to admit: %+v", pos))
+	}
+
+	// Fault A: 1-byte subject tamper -> must DENY lock1.
+	origBytes, _ := os.ReadFile(shaPath)
+	_ = os.WriteFile(shaPath, append(origBytes, ' '), 0o644)
+	fa := VerifyAttestationBundle(bundle, tr, pol, tmpDir)
+	_ = os.WriteFile(shaPath, origBytes, 0o644)
+	if fa.Admitted || fa.Locks.Lock1SubjectsOK {
+		return fail(fmt.Sprintf("subject tamper was not rejected: %+v", fa))
+	}
+
+	// Fault B: Sybil duplicate witness key replay -> must DENY lock4 with distinct=1.
+	sybilBundle := *bundle
+	sybilCP := *cp
+	sybilCP.Cosignatures = []WitnessCosignature{cp.Cosignatures[0], cp.Cosignatures[0], cp.Cosignatures[0]}
+	sybilBundle.Checkpoint = sybilCP
+	fb := VerifyAttestationBundle(&sybilBundle, tr, pol, tmpDir)
+	if fb.Admitted || fb.Locks.Lock4QuorumOK || fb.DistinctWitnessesValid != 1 {
+		return fail(fmt.Sprintf("Sybil witness replay was not rejected: %+v", fb))
+	}
+
+	// Fault C: RFC 6962 0x01 internal-node second-preimage forgery -> must DENY lock3.
+	lh := RFC6962LeafHash([]byte("left"))
+	rh := RFC6962LeafHash([]byte("right"))
+	nh := RFC6962NodeHash(lh, rh)
+	forgedLeaf := make([]byte, 0, 65)
+	forgedLeaf = append(forgedLeaf, 0x01)
+	forgedLeaf = append(forgedLeaf, lh[:]...)
+	forgedLeaf = append(forgedLeaf, rh[:]...)
+	forgedProof := &TransparencyProof{
+		LeafHash:  hex.EncodeToString(nh[:]),
+		TreeSize:  1,
+		LeafIndex: 0,
+		RootHash:  hex.EncodeToString(nh[:]),
+		AuditPath: []string{},
+	}
+	if err := VerifyRFC6962Inclusion(forgedLeaf, forgedProof); err == nil {
+		return fail("RFC 6962 0x01 second-preimage forgery was not rejected")
+	}
+
+	return SelfTestCaseResult{
+		ID:            id,
+		Category:      "attest",
+		Passed:        true,
+		Expected:      expected,
+		ActualVerdict: "FAIL",
+		ZeroWrites:    true,
+		Detail:        "clean 3-of-4 bundle ADMIT; 1-byte subject tamper (lock1), Sybil witness replay (lock4, distinct=1), and RFC 6962 0x01 second-preimage (lock3) all rejected fail-closed",
+	}
 }

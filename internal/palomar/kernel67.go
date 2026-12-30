@@ -116,7 +116,8 @@ func isCliDriverOnlyModule(modName string) bool {
 			return false
 		}
 	}
-	return k7CliDriverLeaves[segs[len(segs)-1]]
+	leaf := segs[len(segs)-1]
+	return k7CliDriverLeaves[leaf] || strings.HasPrefix(leaf, "Emit")
 }
 
 func extractJSONBetweenMarkers(out, startMarker, endMarker string) (string, bool) {
@@ -460,9 +461,9 @@ func runPhase2CompiledKernel67(
 	targetTheorems []string,
 	includeCore bool,
 ) (*k67ExecPayload, error) {
-	modStructs := make([]string, 0, len(oleans))
+	oleanPairs := make([]string, 0, len(oleans))
 	for _, ol := range oleans {
-		modStructs = append(modStructs, fmt.Sprintf("{ module := `%s }", ol.Module))
+		oleanPairs = append(oleanPairs, fmt.Sprintf("(%s, %s)", leanQuoteString(ol.Module), leanQuoteString(filepath.ToSlash(ol.Path))))
 	}
 	thmLits := make([]string, 0, len(targetTheorems))
 	for _, t := range targetTheorems {
@@ -554,10 +555,11 @@ def isTruePartial (env : Environment) (n : Name) (cinfo : ConstantInfo) : Bool :
   | .opaqueInfo _ => env.contains (Name.mkStr n "_unsafe_rec")
   | _ => false
 
-def inspectEnv (env : Environment) : Prod Nat (Prod Nat (List String)) :=
+def inspectEnvFiltered (env : Environment) (onlyMod? : Option String) : Prod Nat (Prod Nat (List String)) :=
   env.constants.map₁.fold (init := (0, 0, [])) fun (inspected, thms, findings) (n : Name) (cinfo : ConstantInfo) =>
     let modStr := moduleNameOf env n
-    if isInitModule modStr || isVendorModule modStr || n.isInternal then
+    let modMatch := match onlyMod? with | some om => modStr == om | none => true
+    if (!modMatch) || isInitModule modStr || isVendorModule modStr || n.isInternal then
       (inspected, thms, findings)
     else
       let declStr := toString n
@@ -578,6 +580,9 @@ def inspectEnv (env : Environment) : Prod Nat (Prod Nat (List String)) :=
         let f4 :=
           if isTruePartial env n cinfo then [jsonFinding "partial" declStr modStr "partial_def"] else []
         (inspected + 1, thms + isThm, findings ++ f1 ++ f2 ++ f3 ++ f4)
+
+def inspectEnv (env : Environment) : Prod Nat (Prod Nat (List String)) :=
+  inspectEnvFiltered env none
 
 def auditTargetAxioms (env : Environment) (thmStr : String) : CoreM String := do
   let n := thmStr.toName
@@ -628,27 +633,89 @@ def collectStatementSmuggling (env : Environment) (thmStr : String) : List Strin
 %s
 
 def main : IO Unit := do
-  let env ← importModules #[%s] {}
-  let mods := (env.header.moduleNames.toList.map toString).filter fun m => (!isInitModule m) && (!isVendorModule m)
-  let (inspected, thms, findings) := inspectEnv env
+  let oleanEntries : List (String × String) := [%s]
+  let mut libMods : Array Import := #[]
+  let mut mainMods : Array (String × Import) := #[]
+  for (modName, olPath) in oleanEntries do
+    let (md, _region) ← Lean.readModuleData olPath
+    let hasMain := md.constNames.any (fun c => c == Name.mkSimple "main")
+    let imp : Import := { module := modName.toName }
+    if hasMain then
+      mainMods := mainMods.push (modName, imp)
+    else
+      libMods := libMods.push imp
+
   let targets : List String := [%s]
-  let ctx : Core.Context := { fileName := "<palomar-k67>", fileMap := default }
-  let st : Core.State := { env := env }
-  let mut axRows : List String := []
+  let mut mods : List String := []
+  let mut totalInspected : Nat := 0
+  let mut totalThms : Nat := 0
+  let mut allFindings : List String := []
+  let mut axMap : List (String × String) := []
+  let mut foundTargets : List String := []
   let mut smugRows : List String := []
+  let mut k8Specs : List String := []
+  let mut k8Theorems : List String := []
+
+  if !libMods.isEmpty then
+    let env ← importModules libMods {}
+    mods := (env.header.moduleNames.toList.map toString).filter fun m => (!isInitModule m) && (!isVendorModule m)
+    let (inspected, thms, findings) := inspectEnv env
+    totalInspected := totalInspected + inspected
+    totalThms := totalThms + thms
+    allFindings := allFindings ++ findings
+    let ctx : Core.Context := { fileName := "<palomar-k67>", fileMap := default }
+    let st : Core.State := { env := env }
+    for t in targets do
+      if (env.find? t.toName).isSome then
+        let (row, _) ← (auditTargetAxioms env t).toIO ctx st
+        axMap := axMap ++ [(t, row)]
+        foundTargets := foundTargets ++ [t]
+        smugRows := smugRows ++ collectStatementSmuggling env t
+    k8Specs := k8Specs ++ k8ExtractSpecs env
+    k8Theorems := k8Theorems ++ k8ExtractTheorems env targets
+
+  -- Audit each executable module exporting main in its own isolated importModules
+  -- pass so repositories with multiple entrypoints (e.g. EmitGoldenVectors + EmitPnviVectors)
+  -- never collide on Lean environment duplicate main errors.
+  for (modName, mImp) in mainMods do
+    let mEnv ← importModules #[mImp] {}
+    if !mods.contains modName then
+      mods := mods ++ [modName]
+    let onlyFilter : Option String := if libMods.isEmpty then none else some modName
+    let (inspected, thms, findings) := inspectEnvFiltered mEnv onlyFilter
+    totalInspected := totalInspected + inspected
+    totalThms := totalThms + thms
+    allFindings := allFindings ++ findings
+    let ctx : Core.Context := { fileName := "<palomar-k67-main>", fileMap := default }
+    let st : Core.State := { env := mEnv }
+    let mut newlyFound : List String := []
+    for t in targets do
+      if (!foundTargets.contains t) && (mEnv.find? t.toName).isSome then
+        let (row, _) ← (auditTargetAxioms mEnv t).toIO ctx st
+        axMap := axMap ++ [(t, row)]
+        foundTargets := foundTargets ++ [t]
+        newlyFound := newlyFound ++ [t]
+        smugRows := smugRows ++ collectStatementSmuggling mEnv t
+    if libMods.isEmpty then
+      k8Specs := k8Specs ++ k8ExtractSpecs mEnv
+      k8Theorems := k8Theorems ++ k8ExtractTheorems mEnv targets
+    else if !newlyFound.isEmpty then
+      k8Theorems := k8Theorems ++ k8ExtractTheorems mEnv newlyFound
+
+  let mut axRows : List String := []
   for t in targets do
-    let (row, _) ← (auditTargetAxioms env t).toIO ctx st
-    axRows := axRows ++ [row]
-    smugRows := smugRows ++ collectStatementSmuggling env t
-  let k8Specs := k8ExtractSpecs env
-  let k8Theorems := k8ExtractTheorems env targets
+    match axMap.find? (fun p => p.1 == t) with
+    | some (_, row) => axRows := axRows ++ [row]
+    | none =>
+      axRows := axRows ++ ["{\"theorem_name\":" ++ jsonEscape t ++ ",\"found\":false,\"axioms\":[]}"]
+
   IO.println %s
   IO.println (
     "{" ++
       "\"modules\":" ++ jsonList (mods.map jsonEscape) ++ "," ++
-      "\"decls_scanned\":" ++ toString inspected ++ "," ++
-      "\"theorems_scanned\":" ++ toString thms ++ "," ++
-      "\"findings\":" ++ jsonList findings ++ "," ++
+      "\"decls_scanned\":" ++ toString totalInspected ++ "," ++
+      "\"theorems_scanned\":" ++ toString totalThms ++ "," ++
+      "\"findings\":" ++ jsonList allFindings ++ "," ++
       "\"axioms\":" ++ jsonList axRows ++ "," ++
       "\"smuggled\":" ++ jsonList smugRows ++ "," ++
       "\"k8_specs\":" ++ jsonList k8Specs ++ "," ++
@@ -660,7 +727,7 @@ def main : IO Unit := do
 end PalomarKernel67Inspector
 
 #eval PalomarKernel67Inspector.main
-`, incCoreLit, k8LeanExtractorSnippet, strings.Join(modStructs, ", "), strings.Join(thmLits, ", "), leanQuoteString(k67ExecStart), leanQuoteString(k67ExecEnd))
+`, incCoreLit, k8LeanExtractorSnippet, strings.Join(oleanPairs, ", "), strings.Join(thmLits, ", "), leanQuoteString(k67ExecStart), leanQuoteString(k67ExecEnd))
 
 	tmpDir, err := os.MkdirTemp("", "palomar-k67-exec-*")
 	if err != nil {
@@ -811,6 +878,7 @@ func runKernel67(ctx context.Context, repoPath string, lakeDirs []string, rep *A
 				k7.ZeroAxiomTargets++
 			}
 			for _, a := range ax.Axioms {
+				k7.AxiomsObserved = append(k7.AxiomsObserved, a)
 				if !k7AllowedStandardAxioms[a] {
 					totalForbiddenAxioms++
 					k7.TrustCriticalViolations = append(k7.TrustCriticalViolations, Kernel7Violation{
@@ -838,6 +906,8 @@ func runKernel67(ctx context.Context, repoPath string, lakeDirs []string, rep *A
 	k7.Phase2CompiledScanned = anyPhase2Scanned
 	k7.PreImportInitializerHits = DedupStrings(k7.PreImportInitializerHits)
 	k7.CliDriverPartials = DedupStrings(k7.CliDriverPartials)
+	k7.AxiomsObserved = DedupStrings(k7.AxiomsObserved)
+	slices.Sort(k7.AxiomsObserved)
 	k7.Outcome = DecideQedLeafEq1(
 		k7.Phase1PreImportPassed,
 		k7.Phase2CompiledScanned,
