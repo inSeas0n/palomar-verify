@@ -1,8 +1,8 @@
 {
   "title": "palomar-verify: Standalone Zero-Dependency Go 8-Kernel Lean 4 Formal Verification Auditor, Proof-Carrying Attestation Engine, and GitHub Action",
   "upload_type": "software",
-  "version": "1.2.0",
-  "publication_date": "2026-12-29",
+  "version": "1.2.1",
+  "publication_date": "2026-12-30",
   "license": "MIT",
   "access_right": "open",
   "description": "Standalone zero-dependency Go 1.24 8-kernel Lean 4 formal verification auditor, proof-carrying attestation engine (in-toto Statement v1, DSSE v1 PAE Ed25519, RFC 6962 0x00/0x01 Merkle transparency log, n >= 3f + 1 distinct-witness BFT checkpoints, 6-lock fail-closed admission verifier, and self-hosted Pure-Init Lean 4.37.0 ProofCarryingAttest.lean soundness proof), and reusable GitHub Action implementing Palomar K1..K5 multi-kernel replay, K6 #trusted_closure, K7 QED_LEAF with multi-root main isolation, K8 compiled-.olean Expr Refuto with arbitrary-precision BigNat >= 2^64 support and Z3 QF_LIA escalation, MiniMerkle 8/8 fixture, and 12/12 live escape fixtures. Directed by Jordan D. Endres with AI assistance from Gemini 4 Neon xHigh. Independent research by Jordan D. Endres; not affiliated with, endorsed by, sponsored by, or officially connected to Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.",

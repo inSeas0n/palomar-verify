@@ -151,7 +151,7 @@ func ResolveLeanToolchainPrefix(preferredSpec string) (string, error) {
 				}
 			}
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, leanExeName("lean"), "--print-prefix")
 		cmd.Env = append(os.Environ(), "ELAN_NO_UPDATE=1", "CUDA_VISIBLE_DEVICES=-1")

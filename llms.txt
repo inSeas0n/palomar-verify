@@ -1,4 +1,4 @@
-# palomar-verify v1.2.0 — Zero-Dep Go 8-Kernel Lean 4 Auditor & Proof-Carrying Attestation Engine
+# palomar-verify v1.2.1 — Zero-Dep Go 8-Kernel Lean 4 Auditor & Proof-Carrying Attestation Engine
 > Standalone Go 1.24 CLI (`github.com/inSeas0n/palomar-verify`, 0 external deps, `CGO_ENABLED=0`) and GitHub Action (`action.yml`) auditing Lean 4 repos across Palomar K1..K5, K6 `#trusted_closure`, K7 `QED_LEAF` (isolated multi-root `main`), K8 `Refuto` (`BigNat >= 2^64`, Z3 `QF_LIA`), and issuing/verifying `in-toto v1` DSSE Ed25519 + RFC 6962 `0x00`/`0x01` + `3f+1` BFT witness attestations.
 > Author: Jordan D. Endres (Independent Researcher, ORCID 0009-0007-1081-324X, https://jordanendres.com). AI assistance: Gemini 4 Neon xHigh. Independent research; not affiliated with Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.
 

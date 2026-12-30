@@ -171,6 +171,25 @@ func TestStripHostPathsSanitization(t *testing.T) {
 	}
 }
 
+func TestCrossPlatformBaseSanitizesWindowsAndPosixPaths(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{in: `C:\Users\example\workspace\demo\bin\z3.exe`, want: "z3.exe"},
+		{in: `C:\Users\example\bin\z3.exe\`, want: "z3.exe"},
+		{in: `/usr/local/bin/z3`, want: "z3"},
+		{in: `/usr/local/bin/z3/`, want: "z3"},
+		{in: `z3`, want: "z3"},
+		{in: `   `, want: ""},
+	}
+	for _, tc := range cases {
+		if got := crossPlatformBase(tc.in); got != tc.want {
+			t.Fatalf("crossPlatformBase(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestKernel8RefutoPureGoEvaluatorAndZeroFalsePositives(t *testing.T) {
 	ctx := context.Background()
 

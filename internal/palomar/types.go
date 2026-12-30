@@ -1,7 +1,7 @@
 package palomar
 
 // Version is the semantic release version of palomar-verify.
-const Version = "1.2.0"
+const Version = "1.2.1"
 
 // Kernel7SchemaVersion identifies the QED_LEAF Kernel #7 receipt schema.
 const Kernel7SchemaVersion = "palomar.kernel7.qed_leaf.go.v1"
@@ -351,18 +351,18 @@ type AttestationVerifyLocks struct {
 
 // AttestationVerifyReport is the fail-closed output of `palomar-verify verify-attestation`.
 type AttestationVerifyReport struct {
-	OK                       bool                        `json:"ok"`
-	Admitted                 bool                        `json:"admitted"`
-	Verdict                  string                      `json:"verdict"` // ADMIT | DENY
-	Version                  string                      `json:"version"`
-	Locks                    AttestationVerifyLocks      `json:"locks"`
-	SubjectsVerified         int                         `json:"subjects_verified"`
-	DistinctWitnessesValid   int                         `json:"distinct_witnesses_valid"`
-	RequiredWitnessQuorum    int                         `json:"required_witness_quorum"`
-	TreeSize                 uint64                      `json:"tree_size"`
-	RootHash                 string                      `json:"root_hash,omitempty"`
-	Predicate                *PalomarAttestationPredicate `json:"predicate,omitempty"`
-	Violations               []string                    `json:"violations"`
+	OK                     bool                         `json:"ok"`
+	Admitted               bool                         `json:"admitted"`
+	Verdict                string                       `json:"verdict"` // ADMIT | DENY
+	Version                string                       `json:"version"`
+	Locks                  AttestationVerifyLocks       `json:"locks"`
+	SubjectsVerified       int                          `json:"subjects_verified"`
+	DistinctWitnessesValid int                          `json:"distinct_witnesses_valid"`
+	RequiredWitnessQuorum  int                          `json:"required_witness_quorum"`
+	TreeSize               uint64                       `json:"tree_size"`
+	RootHash               string                       `json:"root_hash,omitempty"`
+	Predicate              *PalomarAttestationPredicate `json:"predicate,omitempty"`
+	Violations             []string                     `json:"violations"`
 }
 
 // SelfTestReport is the machine-readable output of `palomar-verify self-test`.

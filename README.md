@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/hero-light.svg">
-    <img alt="palomar-verify v1.2.0: Standalone Zero-Dependency 8-Kernel Lean 4 Formal Verification Auditor & Proof-Carrying Attestation Engine" src="assets/hero-light.svg" width="100%">
+    <img alt="palomar-verify v1.2.1: Standalone Zero-Dependency 8-Kernel Lean 4 Formal Verification Auditor & Proof-Carrying Attestation Engine" src="assets/hero-light.svg" width="100%">
   </picture>
 </p>
 
@@ -10,7 +10,7 @@
 > **[@inSeas0n Research Constellation](https://github.com/inSeas0n)** · [Pillar III · Formal Verification & Silicon](https://jordanendres.com/systems) · Related: [`constellation-core`](https://doi.org/10.5281/zenodo.25448872) · [`systems`](https://jordanendres.com/systems) · [Agent Index](llms.txt)
 <!-- fleet:constellation:end -->
 
-# palomar-verify (`v1.2.0`)
+# palomar-verify (`v1.2.1`)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Go 1.24](https://img.shields.io/badge/Go-1.24%20Zero%20Deps-00ADD8.svg)](go.mod) [![Palomar 8-Kernel](https://img.shields.io/badge/Palomar-8%20Kernels-0D7A44.svg)](#8-kernel-verification-matrix) [![in-toto v1 DSSE](https://img.shields.io/badge/Attestation-in--toto%20v1%20DSSE-6D28D9.svg)](#proof-carrying-supply-chain-attestation-engine)
 

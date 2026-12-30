@@ -148,6 +148,17 @@ func sanitizeTextHostPaths(s, absRepo, homeDir string) string {
 	return out
 }
 
+func crossPlatformBase(p string) string {
+	s := strings.TrimRight(strings.TrimSpace(p), `/\`)
+	if s == "" {
+		return ""
+	}
+	if idx := strings.LastIndexAny(s, `/\`); idx >= 0 {
+		return s[idx+1:]
+	}
+	return s
+}
+
 func stripReportHostPaths(rep *AuditReport, absRepo string) {
 	homeDir := userHomeDir()
 	rep.RepoPath = ""
@@ -171,7 +182,7 @@ func stripReportHostPaths(rep *AuditReport, absRepo string) {
 	}
 	if rep.Kernel8Refuto != nil {
 		if rep.Kernel8Refuto.Z3Path != "" {
-			rep.Kernel8Refuto.Z3Path = filepath.Base(rep.Kernel8Refuto.Z3Path)
+			rep.Kernel8Refuto.Z3Path = crossPlatformBase(rep.Kernel8Refuto.Z3Path)
 		}
 		for i := range rep.Kernel8Refuto.Findings {
 			rep.Kernel8Refuto.Findings[i].Declaration = sanitizeTextHostPaths(rep.Kernel8Refuto.Findings[i].Declaration, absRepo, homeDir)
