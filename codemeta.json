@@ -9,6 +9,7 @@
   "codeRepository": "https://github.com/inSeas0n/palomar-verify",
   "url": "https://jordanendres.com",
   "license": "https://spdx.org/licenses/MIT",
+  "identifier": "https://doi.org/10.5281/zenodo.25817798",
   "programmingLanguage": [
     "Go",
     "Lean 4"

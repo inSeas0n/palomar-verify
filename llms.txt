@@ -1,6 +1,7 @@
 # palomar-verify v1.3.0 — Zero-Dep Go 8-Kernel Lean 4 Auditor & Megascale NDJSON Slicer
 > Standalone Go 1.24 CLI (`github.com/inSeas0n/palomar-verify`, 0 external deps, `CGO_ENABLED=0`) and GitHub Action (`action.yml`) for Palomar K1..K8 Lean 4 auditing, 5-state `KernelVerdict` + `MIMALLOC_GENERIC_COLLECT`, bounded-RAM 3-pass reverse-scan `rank1` NDJSON v3.1.0 cone slicing, `SpecConeAudit v2`, and `in-toto v1` DSSE/RFC 6962/BFT attestations.
 > Author: Jordan D. Endres (ORCID 0009-0007-1081-324X, https://jordanendres.com). AI assistance: Gemini 4 Neon xHigh. Independent research; not affiliated with Google LLC, Google DeepMind, Alphabet Inc., or Springer Nature / Nature Portfolio.
+> DOI (`v1.3.0`): https://doi.org/10.5281/zenodo.25817798 | Concept: https://doi.org/10.5281/zenodo.25817797
 
 ## Commands
 - `verify` / `audit`: Palomar K1..K8 audit (`--kernels`, `--require-palomar-contract`, `--z3`, `--mimalloc-collect`, `--strip-host-paths`)

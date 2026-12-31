@@ -3,6 +3,14 @@ message: "If you use palomar-verify for Lean 4 multi-kernel verification, 100 GB
 title: "palomar-verify: Standalone Zero-Dependency Go 8-Kernel Lean 4 Formal Verification Auditor, Megascale Streaming NDJSON Cone Slicer, Proof-Carrying Attestation Engine, and GitHub Action"
 version: "1.3.0"
 date-released: "2026-12-30"
+doi: "10.5281/zenodo.25817798"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25817798"
+    description: "Zenodo archival DOI for v1.3.0"
+  - type: doi
+    value: "10.5281/zenodo.25817797"
+    description: "Zenodo concept DOI representing all versions (latest release)"
 type: software
 authors:
   - family-names: "Endres"
